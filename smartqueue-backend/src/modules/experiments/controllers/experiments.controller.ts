@@ -7,27 +7,51 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from "@nestjs/swagger";
 
 import { Permissions } from "@/modules/auth/decorators/permissions.decorator";
 import { Permission } from "@/modules/auth/enums/permission.enum";
 import { AccessTokenGuard } from "@/modules/auth/guards/access-token.guard";
 import { PermissionsGuard } from "@/modules/auth/guards/permissions.guard";
 import { StartExperimentDto } from "@/modules/experiments/dto/start-experiment.dto";
+import { DemoQueueResponseDto } from "@/modules/experiments/dto/demo-queue-response.dto";
+import { InjectDemoUsersDto } from "@/modules/experiments/dto/inject-demo-users.dto";
 import { ExperimentsService } from "@/modules/experiments/services/experiments.service";
+import { InjectDemoUsersService } from "@/modules/experiments/services/inject-demo-users.service";
 
 @ApiTags("experiments")
 @ApiBearerAuth("access-token")
 @UseGuards(AccessTokenGuard, PermissionsGuard)
 @Controller("experiments")
 export class ExperimentsController {
-  constructor(private readonly experiments: ExperimentsService) {}
+  constructor(
+    private readonly experiments: ExperimentsService,
+    private readonly demoUsers: InjectDemoUsersService,
+  ) {}
 
   @Post()
   @Permissions(Permission.QUEUE_CONTROL)
   @ApiOperation({ summary: "Iniciar una corrida reproducible" })
   start(@Body() dto: StartExperimentDto) {
     return this.experiments.start(dto);
+  }
+
+  @Post(":id/demo-users")
+  @Permissions(Permission.QUEUE_CONTROL)
+  @ApiOperation({
+    summary:
+      "Crear usuarios demostrativos y comprobar el orden FIFO de una corrida",
+  })
+  @ApiParam({ name: "id", format: "uuid" })
+  @ApiCreatedResponse({ type: DemoQueueResponseDto })
+  injectDemoUsers(@Param("id") id: string, @Body() dto: InjectDemoUsersDto) {
+    return this.demoUsers.execute(id, dto);
   }
 
   @Patch(":id/finish")

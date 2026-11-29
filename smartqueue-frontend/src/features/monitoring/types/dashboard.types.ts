@@ -1,7 +1,7 @@
-import type { ControlMode } from '@/features/monitoring/enums/control-mode.enum';
-import type { ExperimentScenario } from '@/features/monitoring/enums/experiment-scenario.enum';
-import type { ExperimentStatus } from '@/features/monitoring/enums/experiment-status.enum';
-import type { RiskClass } from '@/features/monitoring/enums/risk-class.enum';
+import type { ControlMode } from "@/features/monitoring/enums/control-mode.enum";
+import type { ExperimentScenario } from "@/features/monitoring/enums/experiment-scenario.enum";
+import type { ExperimentStatus } from "@/features/monitoring/enums/experiment-status.enum";
+import type { RiskClass } from "@/features/monitoring/enums/risk-class.enum";
 
 export interface ExperimentRunSummary {
   id: string;
@@ -52,7 +52,7 @@ export interface MetricWindowPoint {
   errorRate: number;
   completionRate: number;
   evaluable: boolean;
-  prediction: Omit<MonitoringPrediction, 'windowEnd' | 'evaluable'> | null;
+  prediction: Omit<MonitoringPrediction, "windowEnd" | "evaluable"> | null;
 }
 
 export interface ModeComparison {
@@ -70,4 +70,21 @@ export interface MonitoringDashboard {
   history: MetricWindowPoint[];
   comparison: ModeComparison[];
   message: string | null;
+}
+
+export interface DemoUsersRequest {
+  count: number;
+  admitImmediately: number;
+}
+
+export interface DemoUsersResult {
+  created: number;
+  admittedNow: number;
+  total: number;
+  waiting: number;
+  admitted: number;
+  waitingPercentage: number;
+  admittedPercentage: number;
+  fifoIntegrityPercentage: number;
+  lastTurn: number;
 }
