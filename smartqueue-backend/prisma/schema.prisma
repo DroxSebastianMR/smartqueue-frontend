@@ -45,6 +45,7 @@ enum ExperimentStatus {
 }
 
 enum TelemetryRequestType {
+  TICKET_QUOTE
   QUEUE_JOIN
   RESERVATION_CREATE
   PURCHASE_CONFIRM
@@ -319,6 +320,7 @@ model Movie {
   releaseDate          DateTime?               @db.Date
   ageRating            String?
   publicationStatus    MoviePublicationStatus  @default(DRAFT)
+  smartQueueEnabled    Boolean                 @default(false)
   createdAt            DateTime                @default(now())
   updatedAt            DateTime                @updatedAt
   localizations        MovieLocalization[]
@@ -510,6 +512,7 @@ model Showtime {
   auditorium     Auditorium     @relation(fields: [auditoriumId], references: [id])
   tickets        Ticket[]
   bookingOrders  BookingOrder[]
+  smartQueueEvent Event?
 
   @@index([auditoriumId, startsAt])
   @@index([movieVersionId, startsAt])
@@ -633,6 +636,8 @@ model Event {
   purchases      Purchase[]
   experimentRuns ExperimentRun[]
   telemetry      OperationalRequestLog[]
+  showtimeId     String?                 @unique
+  showtime       Showtime?               @relation(fields: [showtimeId], references: [id], onDelete: SetNull)
 }
 
 model QueueEntry {

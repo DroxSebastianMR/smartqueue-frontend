@@ -1,4 +1,4 @@
-import { Archive, Eye, EyeOff, Film, LayoutGrid, Pencil } from 'lucide-react';
+import { Archive, Eye, EyeOff, Film, LayoutGrid, Pencil, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AdminStatusBadge } from './admin-status-badge';
 import type { AdminMovie } from '@/features/admin/types/admin-movie.types';
@@ -57,6 +57,9 @@ export function AdminMoviesTable({ catalog = false, movies, busySlug, onPlacemen
               <div className="min-w-0">
                 <p className="break-words font-semibold leading-snug text-slate-900">{movie.title}</p>
                 <p className="mt-1 text-xs leading-5 text-slate-600">{[movie.genres.join(' · '), movie.durationMinutes ? `${movie.durationMinutes} min` : '', movie.ageRating].filter(Boolean).join(' · ')}</p>
+                {movie.smartQueueEnabled && <span className="mt-1.5 inline-flex flex-wrap items-center gap-x-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                  <Zap size={13} aria-hidden="true" /> Alta demanda <span aria-hidden="true">·</span> <span>SmartQueue</span>
+                </span>}
                 <div className="mt-1 md:hidden"><AdminStatusBadge status={movie.publicationStatus} /></div>
               </div>
             </div>

@@ -160,7 +160,7 @@ describe("AdmissionOrchestratorService", () => {
           }),
         }),
       );
-      expect(admission.execute).toHaveBeenCalledWith("event-1", 4);
+      expect(admission.execute).toHaveBeenCalledWith("event-1", 4, 8);
     },
   );
 });

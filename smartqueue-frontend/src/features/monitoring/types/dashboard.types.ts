@@ -69,6 +69,7 @@ export interface ModeComparison {
 }
 
 export interface MonitoringDashboard {
+  saleAdmission?: { waiting: number; active: number; limit: number; availableNow: number | null };
   run: ExperimentRunSummary | null;
   kpis: MonitoringKpis | null;
   prediction: MonitoringPrediction | null;
@@ -78,6 +79,9 @@ export interface MonitoringDashboard {
   liveProgress?: {
     total: number; injected: number; waiting: number; active: number; completed: number; ended: number;
     limit: number; initialLimit: number; minLimit: number; maxLimit: number; highThreshold: number;
+    pressureThresholds: { latencyP95Ms: number; errorRate: number };
+    availableNow: number | null;
+    nextInLine: number | null;
     profile: 'NORMAL' | 'PRESSURE';
     recovering?: boolean;
   };

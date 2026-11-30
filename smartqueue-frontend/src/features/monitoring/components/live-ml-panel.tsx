@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Activity, Gauge, Play, ScanLine, UsersRound } from 'lucide-react';
+import { Activity, DoorOpen, Gauge, Play, ScanLine, UsersRound } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { AdminStatCard } from '@/features/admin/components';
 import { adminStyles } from '@/features/admin/constants/admin-styles';
@@ -31,6 +31,7 @@ export function LiveMlPanel() {
   const [profile, setProfile] = useState<'NORMAL' | 'PRESSURE'>('PRESSURE');
   const run = monitor.run;
   const progress = monitor.dashboard?.liveProgress;
+  const sale = monitor.dashboard?.saleAdmission;
   const running = monitor.runs.some(item => item.generatorVersion === 'admin-live-demo-v2' && item.status === 'RUNNING');
   const simulated = run?.generatorVersion.startsWith('admin-live-demo-');
   const history = monitor.history;
@@ -44,6 +45,11 @@ export function LiveMlPanel() {
   const lastCut = history.findLast(point => point.prediction && point.prediction.appliedLimit < point.prediction.previousLimit);
   const cut = lastCut?.prediction;
   const finished = progress?.total ? progress.completed / progress.total * 100 : 0;
+  const nextAdmission = progress?.nextInLine;
+  const availabilityDetail = progress?.recovering ? 'Reanudando la corrida'
+    : progress?.availableNow == null ? 'Corrida sin admisión activa'
+    : progress.availableNow === 0 ? 'Todos los cupos están ocupados'
+    : nextAdmission ? `${nextAdmission} pueden pasar por orden de llegada` : 'Capacidad libre para nuevas admisiones';
   const start = useMutation({
     mutationFn: monitoringService.startLive,
     onSuccess: async result => {
@@ -67,6 +73,16 @@ export function LiveMlPanel() {
   }
 
   return <div className="space-y-4 [color-scheme:light]">
+    <section className={`${adminStyles.panel} grid gap-4 p-4 sm:grid-cols-2 sm:p-6`}>
+      <div>
+        <h2 className="font-semibold text-slate-900">Compra pública · alta demanda</h2>
+        <p className="mt-1 text-sm leading-6 text-slate-600">Activa SmartQueue en Cartelera para proteger la venta de esa película. Sus funciones conservan filas separadas y el público espera solo cuando se ocupan los cupos.</p>
+      </div>
+      <div>
+        <h2 className="font-semibold text-slate-900">SmartQueue ML · laboratorio</h2>
+        <p className="mt-1 text-sm leading-6 text-slate-600">La prueba pone a los participantes en fila desde el inicio. Pueden pasar por orden de llegada mientras queden cupos; la predicción ajusta el límite durante la corrida.</p>
+      </div>
+    </section>
     <section className={`${adminStyles.panel} grid gap-4 p-4 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-end`}>
       <div>
         <h2 className="font-semibold text-slate-900">Prueba predictiva de SmartQueue ML</h2>
@@ -97,7 +113,7 @@ export function LiveMlPanel() {
         <select className={adminStyles.field} value={monitor.selectedRunId ?? ''} onChange={event => monitor.selectRun(event.target.value)}>
           <option value="">Última corrida</option>
           {monitor.runs.map(item => <option key={item.id} value={item.id}>
-            {item.generatorVersion.startsWith('admin-live-demo-') ? 'Laboratorio web' : 'Experimento'} · {item.controlMode} · {new Date(item.startedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' })}
+            {item.generatorVersion.startsWith('admin-live-demo-') ? 'Laboratorio web' : item.generatorVersion === 'public-showtime-v1' ? 'Venta pública' : 'Experimento'} · {item.controlMode} · {new Date(item.startedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' })}
           </option>)}
         </select>
       </label>
@@ -112,6 +128,14 @@ export function LiveMlPanel() {
     {!monitor.isError && (monitor.isLoading || !kpis) && <p role="status" className={`${adminStyles.panel} p-4 text-sm text-slate-600`}>
       {monitor.isLoading ? 'Cargando telemetría…' : monitor.message ?? 'Esperando la primera ventana de la corrida.'}
     </p>}
+    {sale && <section className={`${adminStyles.panel} space-y-3 p-4 sm:p-6`}>
+      <h2 className="font-semibold text-slate-900">Cola de la venta pública</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <AdminStatCard label="Cupos libres ahora" value={monitor.isError ? '—' : sale.availableNow ?? '—'} icon={<DoorOpen />} />
+        <AdminStatCard label="En espera" value={sale.waiting} icon={<UsersRound />} />
+        <AdminStatCard label="Checkout en curso" value={`${sale.active} / ${sale.limit}`} icon={<Activity />} />
+      </div>
+    </section>}
     {progress && <section className={`${adminStyles.panel} space-y-4 p-4 sm:p-6`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="font-semibold text-slate-900">Cola en vivo</h2>
@@ -120,11 +144,17 @@ export function LiveMlPanel() {
         <strong className="text-xl tabular-nums text-blue-700">{monitorPercent(finished)} completado</strong>
       </div>
       <progress aria-label="Compras simuladas completadas" max={progress.total || 1} value={progress.completed} className="h-3 w-full accent-blue-600" />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <AdminStatCard label="Cupos libres ahora" value={monitor.isError ? '—' : progress.availableNow ?? '—'}
+          detail={monitor.isError ? 'Esperando una lectura actual' : availabilityDetail} icon={<DoorOpen />} tone={progress.availableNow ? 'green' : 'slate'} />
         <AdminStatCard label="En espera" value={progress.waiting} detail={progress.ended ? `${progress.ended} finalizaron sin compra` : 'Pendientes de admitir por FIFO'} icon={<UsersRound />} />
-        <AdminStatCard label="Admitidos ahora" value={`${progress.active} / ${progress.limit}`} detail="Participantes activos / cupo vigente" icon={<Activity />} />
+        <AdminStatCard label="Checkout en curso" value={`${progress.active} / ${progress.limit}`} detail={run?.status === 'RUNNING' ? 'Participantes activos / límite simultáneo' : 'Actividad al finalizar / último límite'} icon={<Activity />} />
         <AdminStatCard label="Compras completadas" value={progress.completed} detail="Participantes que ya salieron del checkout" icon={<ScanLine />} tone="green" />
       </div>
+      {progress.pressureThresholds && <p className="text-sm leading-6 text-slate-600">
+        El controlador puede bajar el límite con riesgo predicho de {monitorPercent(progress.highThreshold * 100)},
+        errores técnicos de {monitorPercent(progress.pressureThresholds.errorRate * 100)} o latencia p95 de {progress.pressureThresholds.latencyP95Ms / 1_000} s.
+      </p>}
     </section>}
     {(kpis || progress) && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <AdminStatCard label="Riesgo de saturación" value={monitorPercent(prediction?.riskScore == null ? null : prediction.riskScore * 100)}

@@ -3,6 +3,8 @@ import { QueueStatus } from "@prisma/client";
 
 import { CacheStoreService } from "@/common/cache/cache-store.service";
 import { PrismaService } from "@/common/prisma/prisma.service";
+import { admissionPressureThresholds } from "@/modules/admission/utils/admission-policy";
+import { publicShowtimeGenerator } from "@/modules/showtimes/services/showtime-availability";
 import { liveDemoGenerator } from "@/modules/experiments/live-demo-profile";
 import {
   METRICS_DASHBOARD_CACHE_KEY,
@@ -39,6 +41,7 @@ export class GetDashboardService {
       };
     }
     const liveDemo = run.generatorVersion === liveDemoGenerator;
+    const publicSale = run.generatorVersion === publicShowtimeGenerator;
     const [waiting, activeBuyers, completed, latest, history, comparableRuns, demoCounts] =
       await Promise.all([
         this.prisma.queueEntry.count({
@@ -48,6 +51,7 @@ export class GetDashboardService {
           where: {
             eventId: run.eventId,
             status: { in: [QueueStatus.ADMITTED, QueueStatus.RESERVED] },
+            ...(publicSale && { accessExpiresAt: { gt: new Date() } }),
           },
         }),
         this.prisma.purchase.count({ where: { eventId: run.eventId } }),
@@ -86,11 +90,16 @@ export class GetDashboardService {
     const progress = new Map(demoCounts?.map(item => [item.status, item._count._all]));
     const profile = run.arrivalProfile && typeof run.arrivalProfile === "object" && !Array.isArray(run.arrivalProfile)
       ? run.arrivalProfile : null;
+    const waitingNow = progress.get("WAITING") ?? 0;
+    const activeNow = (progress.get("ADMITTED") ?? 0) + (progress.get("RESERVED") ?? 0);
+    const running = run.status === "RUNNING";
+    const recovering = running && (typeof profile?.leaseUntil !== "string" || Date.parse(profile.leaseUntil) <= Date.now());
+    const availableNow = running && !recovering ? Math.max(0, run.currentLimit - activeNow) : null;
     const liveProgress = demoCounts && {
       total: typeof profile?.participants === "number" ? profile.participants : 0,
       injected: demoCounts.reduce((total, item) => total + item._count._all, 0),
-      waiting: progress.get("WAITING") ?? 0,
-      active: (progress.get("ADMITTED") ?? 0) + (progress.get("RESERVED") ?? 0),
+      waiting: waitingNow,
+      active: activeNow,
       completed: progress.get("COMPLETED") ?? 0,
       ended: (progress.get("EXPIRED") ?? 0) + (progress.get("CANCELLED") ?? 0),
       limit: run.currentLimit,
@@ -98,8 +107,11 @@ export class GetDashboardService {
       minLimit: run.minLimit,
       maxLimit: run.maxLimit,
       highThreshold: run.highThreshold,
+      pressureThresholds: admissionPressureThresholds,
+      availableNow,
+      nextInLine: availableNow === null ? null : Math.min(waitingNow, availableNow),
       profile: profile?.profile === "PRESSURE" ? "PRESSURE" : "NORMAL",
-      recovering: run.status === "RUNNING" && (typeof profile?.leaseUntil !== "string" || Date.parse(profile.leaseUntil) <= Date.now()),
+      recovering,
     };
     const response = {
       run: {
@@ -112,6 +124,8 @@ export class GetDashboardService {
         status: run.status,
       },
       ...(liveProgress && { liveProgress }),
+      ...(publicSale && { saleAdmission: { waiting, active: activeBuyers, limit: run.currentLimit,
+        availableNow: running ? Math.max(0, run.currentLimit - activeBuyers) : null } }),
       kpis: latest
         ? {
             waiting:

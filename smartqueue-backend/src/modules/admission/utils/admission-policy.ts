@@ -1,5 +1,10 @@
 import { ControlMode } from "@/common/enums/control-mode.enum";
 
+export const admissionPressureThresholds = {
+  latencyP95Ms: 1_000,
+  errorRate: 0.05,
+} as const;
+
 export interface AdmissionSignal {
   currentLimit: number;
   minLimit: number;
@@ -23,8 +28,8 @@ export function nextAdmissionLimit(
   const highThreshold = signal.highThreshold ?? 0.65;
   const lowThreshold = signal.lowThreshold ?? 0.35;
   const danger =
-    signal.latencyP95Ms >= 1_000 ||
-    signal.errorRate >= 0.05 ||
+    signal.latencyP95Ms >= admissionPressureThresholds.latencyP95Ms ||
+    signal.errorRate >= admissionPressureThresholds.errorRate ||
     (mode === ControlMode.PREDICTIVE &&
       (signal.riskScore ?? 0) >= highThreshold);
   const recovery =

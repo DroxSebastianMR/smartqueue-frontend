@@ -1,4 +1,5 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
+import { PrismaService } from "@/common/prisma/prisma.service";
 import { CacheStoreService } from "@/common/cache/cache-store.service";
 import { invalidateDashboardCache } from "@/modules/metrics/services/invalidate-dashboard-cache";
 import { QueueCacheService } from "@/modules/queue/services/queue-cache.service";
@@ -16,8 +17,11 @@ export class JoinQueueService {
     private readonly cache: CacheStoreService,
     private readonly queueCache: QueueCacheService,
     private readonly telemetry: OperationalTelemetryService,
+    private readonly db: PrismaService,
   ) {}
   async execute(eventId: string, participantToken: string) {
+    const event = await this.db.event.findUnique({ where: { id: eventId }, select: { showtimeId: true } });
+    if (event?.showtimeId) throw new ForbiddenException("Usa el acceso de la función");
     const entry = await this.telemetry.capture(
       { requestType: "QUEUE_JOIN", eventId, participantToken },
       () => this.queue.join(eventId, participantToken),

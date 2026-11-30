@@ -149,6 +149,7 @@ async function catalog() {
         id: uid(`movie:${slug}`), slug, title, posterUrl, synopsis: profile.synopsis,
         durationMin: profile.durationMin, ageRating: profile.ageRating,
         originalLanguageCode: profile.originalLanguageCode, publicationStatus: 'PUBLISHED',
+        smartQueueEnabled: slug === 'avengers-doomsday',
       },
     });
     await db.movieCatalogPlacement.upsert({

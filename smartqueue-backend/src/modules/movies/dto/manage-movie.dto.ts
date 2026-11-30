@@ -17,6 +17,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from "class-validator";
 import {
   MovieAssetKind,
@@ -90,7 +91,12 @@ export class CreateMovieDto {
 
 export class UpdateMovieDto extends PartialType(
   OmitType(CreateMovieDto, ["slug"] as const),
-) {}
+) {
+  @ApiPropertyOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsBoolean()
+  smartQueueEnabled?: boolean;
+}
 
 export class MoviePlacementDto {
   @ApiPropertyOptional({ minimum: 0, maximum: 999, default: 0 })
@@ -157,6 +163,8 @@ export class CreateMovieAssetDto {
 }
 
 export class ManagedMovieDto extends MovieResponseDto {
+  @ApiProperty()
+  smartQueueEnabled!: boolean;
   @ApiProperty({ enum: MoviePublicationStatus })
   publicationStatus!: MoviePublicationStatus;
   @ApiProperty({ enum: MovieCatalogSection, isArray: true })

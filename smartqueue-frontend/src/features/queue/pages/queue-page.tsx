@@ -27,7 +27,7 @@ export function QueuePage() {
           <div className="p-7 sm:p-9">
             <div className="grid gap-4 sm:grid-cols-3"><Metric label="Tu turno" value={`#${String(snapshot?.entry.turnNumber ?? '—').padStart(3, '0')}`} /><Metric label="Personas delante" value={peopleAhead == null ? '—' : String(peopleAhead)} /><Metric label="Espera estimada" value={estimated === null || estimated === undefined ? 'Calculando' : `~ ${estimated} min`} /></div>
             <p role="status" className="mt-6 text-sm text-zinc-400">{status.isError || event.isError ? 'No se pudo consultar la cola. No mostramos posiciones sin datos.' : !snapshot ? 'Consultando tu turno…' : 'Posición actualizada desde el servidor cada 3 segundos.'}</p>
-            <div className="mt-8 flex items-start gap-3 rounded-xl border border-sky-400/15 bg-sky-400/5 p-4 text-sm leading-6 text-sky-100/75"><Info className="mt-1 size-4 shrink-0 text-sky-300" /> La predicción regula cuántas personas ingresan al proceso de compra, pero nunca cambia el orden de llegada.</div>
+            <div className="mt-8 flex items-start gap-3 rounded-xl border border-sky-400/15 bg-sky-400/5 p-4 text-sm leading-6 text-sky-100/75"><Info className="mt-1 size-4 shrink-0 text-sky-300" /> El acceso se concede por orden de llegada.</div>
             {(admitted || useMocks || user?.role === UserRole.ADMIN) && <Button className="mt-8 w-full sm:w-auto" disabled={admit.isPending || status.isLoading} onClick={() => admitted ? navigate('/#cinema-finder') : admit.mutate()}>{admit.isPending ? <LoaderCircle className="size-4 animate-spin" /> : null}{admitted ? 'Elegir función' : 'Simular admisión'}</Button>}
           </div>
         </Card>

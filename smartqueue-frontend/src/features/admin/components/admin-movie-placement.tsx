@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Film, X } from 'lucide-react';
+import { CalendarDays, Film, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiClient } from '@/infrastructure/api/client/axios.instance';
 import type { AdminMovie, MovieCatalogSection } from '@/features/admin/types/admin-movie.types';
@@ -22,6 +22,16 @@ export function AdminMoviePlacement({ movie, onClose }: { movie: AdminMovie; onC
   }
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const client = useQueryClient();
+  const [protectedSale, setProtectedSale] = useState(movie.smartQueueEnabled);
+  const smartQueue = useMutation({
+    mutationFn: async (enabled: boolean) => (await apiClient.patch<AdminMovie>(
+      `/admin/movies/${encodeURIComponent(movie.slug)}`, { smartQueueEnabled: enabled },
+    )).data,
+    onSuccess: async updated => {
+      setProtectedSale(updated.smartQueueEnabled);
+      await client.invalidateQueries({ queryKey: ['admin', 'movies'] });
+    },
+  });
   const mutation = useMutation({
     mutationFn: async (form: FormData | null) => {
       const url = `/admin/movies/${encodeURIComponent(movie.slug)}/placements/${section}`;
@@ -53,6 +63,24 @@ export function AdminMoviePlacement({ movie, onClose }: { movie: AdminMovie; onC
         </div>
         <button type="button" aria-label="Cerrar" disabled={mutation.isPending} onClick={onClose} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"><X size={18} /></button>
       </header>
+      <section className={`rounded-xl border p-3 motion-safe:transition-colors ${protectedSale ? 'border-amber-200 bg-amber-50/80' : 'border-slate-200 bg-slate-50'}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={17} className={protectedSale ? 'text-amber-800' : 'text-blue-700'} aria-hidden="true" /> SmartQueue · Alta demanda</h3>
+          <Button type="button" role="switch" aria-label="SmartQueue para esta película" aria-checked={protectedSale === true}
+            variant="outline" disabled={smartQueue.isPending || mutation.isPending}
+            className={protectedSale ? 'border-amber-300 bg-white text-amber-900 hover:bg-amber-100' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'}
+            onClick={() => smartQueue.mutate(!protectedSale)}>
+            {smartQueue.isPending ? 'Guardando…' : protectedSale ? 'Activado' : 'Desactivado'}
+          </Button>
+        </div>
+        <p className="mt-2 text-xs leading-5 text-slate-700">
+          {protectedSale
+            ? 'Cada función tendrá su propia fila virtual cuando abra la venta. Con cupo disponible, el público pasa a elegir sus butacas; si se llena, espera su turno.'
+            : 'Activa la fila virtual para organizar el acceso a las funciones de esta película cuando abra la venta.'}
+        </p>
+        {smartQueue.isSuccess && <p role="status" className="mt-1 text-xs font-medium text-slate-700">Cambio guardado.</p>}
+        {smartQueue.isError && <p role="alert" className="mt-2 text-sm text-red-800">{smartQueue.error.message}</p>}
+      </section>
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">Ubicación pública</legend>
         <div className="grid gap-2 sm:grid-cols-2">

@@ -34,7 +34,7 @@ export class MoviesService {
     return this.cache.remember(
       `movies:now-playing:${limaDate.format(new Date())}:${query.page}:${query.limit}`,
       () => paginate(this.repository.listNowPlaying(), query),
-    );
+        );
   }
   upcoming(query: UpcomingMoviesQueryDto): Promise<Page<CatalogMovie>> {
     return this.cache.remember(
@@ -76,7 +76,8 @@ export class MoviesService {
           movie.genres.some(
             (item) => item.toLocaleLowerCase("es-PE") === genre,
           ),
-      );
+      )
+      .map(({ smartQueueEnabled: _smartQueueEnabled, ...movie }) => movie);
     return paginate(movies, query);
   }
 

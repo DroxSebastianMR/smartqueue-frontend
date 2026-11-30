@@ -11,7 +11,6 @@ export function LoginPage() {
     <h2 className="text-2xl font-semibold tracking-tight">Iniciar sesión</h2>
     <p className="mt-2 text-sm text-zinc-400">Accede a tu experiencia Cinetrux.</p>
     <LoginForm />
-    {import.meta.env.DEV && <div className="mt-6 space-y-1 text-xs leading-5 text-zinc-500"><p>Cliente demo: demo@cinetrux.test / CinetruxDemo2026!</p><p>Admin demo: admin@cinetrux.test / CinetruxAdmin2026!</p></div>}
     <div className="mt-5 flex flex-wrap justify-between gap-2 text-sm text-sky-100/80"><Link to={PATHS.HOME} className="hover:text-white">Volver al inicio</Link><Link to={PATHS.AUTH.REGISTER} className="hover:text-white">Crear cuenta</Link></div>
   </AuthPageContainer>;
 }

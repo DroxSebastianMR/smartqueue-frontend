@@ -72,6 +72,7 @@ export class MetricWindowService {
       ]);
     const criticalTypes = new Set<TelemetryRequestType>([
       TelemetryRequestType.RESERVATION_CREATE,
+      TelemetryRequestType.TICKET_QUOTE,
       TelemetryRequestType.PURCHASE_CONFIRM,
     ]);
     const critical = logs.filter((log) => criticalTypes.has(log.requestType));

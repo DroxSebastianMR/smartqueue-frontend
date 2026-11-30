@@ -14,9 +14,13 @@ import {
   ShowtimesController,
 } from "@/modules/showtimes/controllers/showtimes.controller";
 import { ShowtimesService } from "@/modules/showtimes/services/showtimes.service";
+import { AdmissionModule } from "@/modules/admission/admission.module";
+import { MetricsModule } from "@/modules/metrics/metrics.module";
+import { ShowtimeAdmissionController } from "./controllers/showtime-admission.controller";
+import { ShowtimeAdmissionService } from "./services/showtime-admission.service";
 
 @Module({
-  imports: [AuthModule, CatalogModule, CinemasModule],
+  imports: [AuthModule, CatalogModule, CinemasModule, AdmissionModule, MetricsModule],
   controllers: [
     SeatMapController,
     TicketPricingController,
@@ -25,7 +29,8 @@ import { ShowtimesService } from "@/modules/showtimes/services/showtimes.service
     CinemaShowtimesController,
     MovieShowtimesController,
     AdminShowtimesController,
+    ShowtimeAdmissionController,
   ],
-  providers: [ShowtimesService, SeatMapService, TicketPricingService],
+  providers: [ShowtimesService, SeatMapService, TicketPricingService, ShowtimeAdmissionService],
 })
 export class ShowtimesModule {}

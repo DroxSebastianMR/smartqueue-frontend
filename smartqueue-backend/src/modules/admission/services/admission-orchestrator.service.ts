@@ -124,7 +124,7 @@ export class AdmissionOrchestratorService {
       }),
     ]);
     const admission = availableSlots
-      ? await this.admission.execute(run.eventId, availableSlots)
+      ? await this.admission.execute(run.eventId, availableSlots, appliedLimit)
       : { admitted: 0, entryIds: [], accessExpiresAt: null };
     return {
       ...(await this.prisma.predictionLog.findUniqueOrThrow({

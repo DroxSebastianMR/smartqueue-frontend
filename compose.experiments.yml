@@ -2,6 +2,7 @@ name: smartqueue-experiments
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: smartqueue_experiments
       POSTGRES_USER: smartqueue
@@ -17,6 +18,7 @@ services:
       - experiment_postgres:/var/lib/postgresql/data
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:56379:6379"
@@ -29,6 +31,7 @@ services:
       - experiment_redis:/data
   ai:
     image: cinetrux/ml:local
+    restart: unless-stopped
     build:
       context: ./smartqueue-ai
     environment:
@@ -47,6 +50,7 @@ services:
       start_period: 10s
   backend:
     image: cinetrux/backend:local
+    restart: unless-stopped
     build:
       context: ./smartqueue-backend
     environment:
@@ -59,7 +63,7 @@ services:
       # también en runtime; Redis conserva la capa de caché del backend.
       DATABASE_URL: ${DIRECT_URL:-postgresql://smartqueue:local-experiment-only@postgres:5432/smartqueue_experiments}
       DIRECT_URL: ${DIRECT_URL:-postgresql://smartqueue:local-experiment-only@postgres:5432/smartqueue_experiments}
-      FRONTEND_ORIGIN: http://localhost:5175
+      FRONTEND_ORIGIN: http://localhost:5175,http://127.0.0.1:5175
       AUTH_DEMO_EMAIL: demo@cinetrux.test
       AUTH_DEMO_PASSWORD: CinetruxDemo2026!
       AUTH_ADMIN_EMAIL: admin@cinetrux.test
@@ -92,6 +96,7 @@ services:
       start_period: 30s
   frontend:
     image: cinetrux/frontend:local
+    restart: unless-stopped
     build:
       context: ./smartqueue-frontend
     environment:
@@ -102,6 +107,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
 volumes:
   experiment_postgres:
   experiment_redis:

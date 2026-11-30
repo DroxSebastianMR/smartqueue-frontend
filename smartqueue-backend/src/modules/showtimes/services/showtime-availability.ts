@@ -1,6 +1,7 @@
 import type { Prisma, ShowtimeStatus, AuditoriumStatus, CinemaStatus } from "@prisma/client";
 
 export const issuedTicketStatuses = ["PAID", "USED"] as const;
+export const publicShowtimeGenerator = "public-showtime-v1";
 
 export function occupiedTickets(now: Date): Prisma.TicketWhereInput {
   return { OR: [

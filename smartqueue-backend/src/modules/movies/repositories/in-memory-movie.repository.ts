@@ -26,6 +26,7 @@ export interface StoredMovieAsset extends CreateMovieAssetDto {
   id: string;
 }
 export interface ManagedMovie extends CatalogMovie {
+  smartQueueEnabled: boolean;
   publicationStatus: MoviePublicationStatus;
   sections: MovieCatalogSection[];
   placements: (Placement & { section: MovieCatalogSection })[];
@@ -36,6 +37,7 @@ interface Placement {
   endsAt?: string | null;
 }
 interface MovieState {
+  smartQueueEnabled?: boolean;
   movie: CatalogMovie;
   status: MoviePublicationStatus;
   placements: Map<MovieCatalogSection, Placement>;
@@ -93,6 +95,7 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
     for (const row of movies) {
       const release = row.releases.find((item) => item.countryCode === "PE");
       this.records.set(row.slug, {
+        smartQueueEnabled: row.smartQueueEnabled,
         movie: {
           slug: row.slug, title: row.title, synopsis: row.synopsis,
           posterUrl: row.posterUrl ?? "", backdropUrl: row.backdropUrl,
@@ -201,9 +204,11 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
     const state = this.records.get(slug);
     if (!state || state.status === MoviePublicationStatus.ARCHIVED)
       return undefined;
+    const { smartQueueEnabled, ...movieInput } = input;
+    if (smartQueueEnabled !== undefined) state.smartQueueEnabled = smartQueueEnabled;
     state.movie = {
       ...state.movie,
-      ...input,
+      ...movieInput,
       genres: input.genres ? [...input.genres] : state.movie.genres,
     };
     return this.managed(state);
@@ -311,6 +316,7 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
       publicationStatus: state.status,
       sections: [...state.placements.keys()],
       placements: [...state.placements].map(([section, placement]) => ({ section, ...placement })),
+      smartQueueEnabled: state.smartQueueEnabled ?? false,
     };
   }
   private copyMovie(movie: CatalogMovie): CatalogMovie {

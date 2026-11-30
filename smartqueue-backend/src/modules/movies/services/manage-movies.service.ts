@@ -83,12 +83,28 @@ export class ManageMoviesService {
   async update(slug: string, input: UpdateMovieDto): Promise<ManagedMovie> {
     if (this.dbEnabled()) {
       this.detail(slug);
-      await this.db!.movie.update({ where: { slug }, data: {
+      const update = this.db!.movie.update({ where: { slug }, data: {
+        smartQueueEnabled: input.smartQueueEnabled,
         title: input.title, synopsis: input.synopsis, posterUrl: input.posterUrl,
         backdropUrl: input.backdropUrl,
         releaseDate: input.releaseDate === undefined ? undefined : input.releaseDate ? new Date(`${input.releaseDate}T00:00:00Z`) : null,
         durationMin: input.durationMinutes, ageRating: input.ageRating,
       } });
+      if (input.smartQueueEnabled === false) {
+        const event = { showtime: { movieVersion: { movie: { slug } } } };
+        const now = new Date();
+        await this.db!.$transaction([
+          update,
+          this.db!.experimentRun.updateMany({
+            where: { event, status: "RUNNING" },
+            data: { status: "COMPLETED", finishedAt: now },
+          }),
+          this.db!.queueEntry.updateMany({
+            where: { event, status: { in: ["WAITING", "ADMITTED"] } },
+            data: { status: "CANCELLED", accessExpiresAt: null },
+          }),
+        ]);
+      } else await update;
       if (input.releaseDate !== undefined || input.presale !== undefined)
         await this.syncRelease(slug, input.releaseDate, input.presale);
       if (input.genres) await this.syncGenres(slug, input.genres);

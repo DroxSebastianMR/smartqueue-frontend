@@ -23,6 +23,7 @@ export interface AdminMovie {
   genres: string[];
   versions: AdminMovieVersion[];
   presale: boolean;
+  smartQueueEnabled: boolean;
   publicationStatus: MoviePublicationStatus;
   sections: string[];
   placements?: { section: MovieCatalogSection; priority: number; startsAt?: string | null; endsAt?: string | null }[];

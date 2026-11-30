@@ -14,13 +14,17 @@ export class RunAdmissionService {
     private readonly queueCache: QueueCacheService,
   ) {}
 
-  async execute(eventId: string, slots: number) {
+  async execute(eventId: string, slots: number, limit?: number) {
     const result = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
+      const active = limit === undefined ? 0 : await tx.queueEntry.count({
+        where: { eventId, status: { in: ["ADMITTED", "RESERVED"] }, OR: [{ accessExpiresAt: null }, { accessExpiresAt: { gt: new Date() } }] },
+      });
+      const available = limit === undefined ? slots : Math.min(slots, Math.max(0, limit - active));
       const waiting = await tx.queueEntry.findMany({
         where: { eventId, status: QueueStatus.WAITING },
         orderBy: { turnNumber: "asc" },
-        take: slots,
+        take: available,
       });
       const accessExpiresAt = new Date(Date.now() + 300_000);
       await Promise.all(

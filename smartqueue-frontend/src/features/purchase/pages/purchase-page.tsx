@@ -8,12 +8,13 @@ import { BookingSteps } from '@/features/purchase/components/booking-steps';
 import { BookingSummary } from '@/features/purchase/components/booking-summary';
 import { SeatPicker } from '@/features/purchase/components/seat-picker';
 import { useSeatSelection } from '@/features/purchase/hooks/use-seat-selection';
+import { ShowtimeQueueGate } from '@/features/purchase/components/showtime-queue-gate';
 
 export function PurchasePage() {
   const [params] = useSearchParams();
   const id = params.get('showtimeId');
   if (!id) return <div className="min-h-[70vh] px-5 pb-20 pt-36 text-white"><Card className="mx-auto max-w-xl p-10 text-center"><h1 className="text-2xl font-semibold">Primero, elige tu función</h1><p className="mt-3 text-sm leading-6 text-zinc-400">Cada película y horario tiene su propia sala. Encuentra tu función para ver las butacas disponibles.</p><Link to="/#cinema-finder" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-zinc-100 px-6 py-3 text-sm font-semibold text-zinc-950">Ver funciones <ArrowRight className="size-4" /></Link></Card></div>;
-  return <SeatSelectionPage key={id} showtimeId={id} />;
+  return <ShowtimeQueueGate key={id} showtimeId={id}><SeatSelectionPage showtimeId={id} /></ShowtimeQueueGate>;
 }
 
 function SeatSelectionPage({ showtimeId }: { showtimeId: string }) {

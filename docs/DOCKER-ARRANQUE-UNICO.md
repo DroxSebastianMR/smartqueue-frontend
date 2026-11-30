@@ -15,6 +15,10 @@ Iniciar Docker Desktop y permanecer en la raíz del repositorio.
 docker compose -f compose.experiments.yml up --build -d --wait
 ```
 
+Una vez creado el proyecto, puedes iniciar el grupo **smartqueue-experiments** desde Docker Desktop. Si Docker se reinicia mientras el grupo está activo, los servicios arrancan de nuevo con el mismo volumen. Usa los controles del grupo para detener o iniciar toda la aplicación.
+
+El seed habilita SmartQueue para Avengers: Doomsday al crear el catálogo de demostración. Los cambios posteriores del interruptor de Cartelera quedan guardados en PostgreSQL y se conservan al reiniciar.
+
 Abrir:
 
 - Aplicación y monitoreo: `http://127.0.0.1:5175/monitoring`
@@ -57,6 +61,7 @@ El comando genera `cinetrux/backend:local`, `cinetrux/frontend:local` y `cinetru
 - Para observar una reducción de cupos, prueba con 800 participantes en **Pico con fallos**. Las ventanas segunda y tercera añaden retraso y fallos simulados de checkout. Los intentos fallidos se pueden reintentar. El controlador utiliza las mediciones del escenario y la predicción real del modelo. Las ventanas que emplean el fallback reactivo dejan un hueco en la curva de predicción.
 - La prueba está habilitada en desarrollo. Se ejecuta una demostración a la vez y el panel conserva el historial de las corridas. El entorno Docker usa el modelo bootstrap de demostración salvo que se configure otro artefacto.
 - PostgreSQL conserva la sesión y el estado de la prueba. Si NestJS se reinicia, el panel vuelve a consultar y el proceso recupera la corrida desde los registros guardados. Las sesiones abiertas antes de incorporar este cambio requieren un nuevo inicio de sesión.
+- Activa **SmartQueue · Alta demanda** desde **Cartelera → Gestión de cartelera → Gestionar** en una película publicada. Cada función abre su propia cola al abrir la venta. El límite inicial es de 12 accesos simultáneos y el controlador lo ajusta con la telemetría de cotizaciones. Los pases duran hasta cinco minutos. La opción **Volver a horarios** devuelve la capacidad de inmediato. Las cotizaciones siguen siendo simuladas.
 
 ## Comandos de diagnóstico
 

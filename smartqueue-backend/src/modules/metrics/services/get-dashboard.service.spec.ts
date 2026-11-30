@@ -1,6 +1,29 @@
 import { GetDashboardService } from "./get-dashboard.service";
 
 describe("GetDashboardService", () => {
+  it.each([
+    ["RUNNING", 4, 8, 3],
+    ["RUNNING", 14, 0, 0],
+    ["COMPLETED", 0, null, null],
+  ])("reports free slots only in an active run (%s, %s occupied)", async (status, occupied, availableNow, nextInLine) => {
+    const run = {
+      id: "live-demo", eventId: "demo-event", status, generatorVersion: "admin-live-demo-v2", currentLimit: 12,
+      arrivalProfile: { participants: 20, leaseUntil: new Date(Date.now() + 60_000).toISOString() },
+    };
+    const prisma = {
+      experimentRun: { findFirst: jest.fn().mockResolvedValue(run), findMany: jest.fn().mockResolvedValue([]) },
+      queueEntry: { count: jest.fn().mockResolvedValue(0), groupBy: jest.fn().mockResolvedValue([
+        { status: "ADMITTED", _count: { _all: occupied } }, { status: "WAITING", _count: { _all: 3 } },
+      ]) },
+      purchase: { count: jest.fn().mockResolvedValue(0) },
+      predictionLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      metricWindow: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) };
+    const dashboard = new GetDashboardService(prisma as never, cache as never);
+    await expect(dashboard.execute(run.id)).resolves.toMatchObject({ liveProgress: { availableNow, nextInLine } });
+  });
+
   it("returns historical decisions and matches comparison runs by trace metadata across events", async () => {
     const run = {
       id: "run-1",
