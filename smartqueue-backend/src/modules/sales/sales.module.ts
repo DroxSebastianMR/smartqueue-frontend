@@ -13,5 +13,6 @@ import { AdminCommercialService } from "./services/admin-commercial.service";
   imports: [AuthModule, QueueModule, MetricsModule],
   controllers: [SalesController, AdminCommercialController],
   providers: [ReserveTicketsService, ConfirmPurchaseService, AdminCommercialService],
+  exports: [ReserveTicketsService, ConfirmPurchaseService],
 })
 export class SalesModule {}

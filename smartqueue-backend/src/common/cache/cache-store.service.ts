@@ -56,6 +56,21 @@ export class CacheStoreService implements OnModuleInit, OnModuleDestroy {
     }
     return entry.value;
   }
+  async inspectRedis() {
+    if (!this.redis) return null;
+    if (this.redis.status !== "ready") throw new Error("Redis no disponible");
+    const start = performance.now();
+    if (await this.redis.ping() !== "PONG") throw new Error("Redis no respondió al PING");
+    const latencyMs = Math.round(performance.now() - start);
+    const memory = await this.redis.info("memory");
+    const used = Number(/^used_memory:(\d+)/m.exec(memory)?.[1] ?? NaN);
+    const max = Number(/^maxmemory:(\d+)/m.exec(memory)?.[1] ?? NaN);
+    return {
+      latencyMs,
+      memoryBytes: Number.isFinite(used) ? used : null,
+      memoryPercent: Number.isFinite(used) && max > 0 ? used / max * 100 : null,
+    };
+  }
   async set(key: string, value: string, ttlSeconds: number): Promise<void> {
     this.assertTtl(ttlSeconds);
     if (this.redis) {

@@ -26,7 +26,12 @@ export function useMonitoringPage(view: MonitoringView) {
     view,
     meta: pageMeta[view],
     selectedRunId,
-    selectRun: (runId: string) => setParams(runId ? { runId } : {}),
+    selectRun: (runId: string) => setParams(previous => {
+      const next = new URLSearchParams(previous);
+      if (runId) next.set('runId', runId);
+      else next.delete('runId');
+      return next;
+    }),
     runs: runsQuery.data ?? [],
     isLoading: dashboardQuery.isLoading,
     isError: dashboardQuery.isError,

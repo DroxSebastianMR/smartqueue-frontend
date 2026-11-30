@@ -46,6 +46,8 @@ export interface MetricWindowPoint {
   id: string;
   windowEnd: string;
   arrivalRate: number;
+  activeBuyers: number;
+  admissionLimit: number;
   latencyP50Ms: number;
   latencyP95Ms: number;
   latencyP99Ms: number;

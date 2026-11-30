@@ -42,6 +42,22 @@ por el arranque completo.
 
 ## Operación
 
+Las imágenes del laboratorio se pueden construir sin detener el entorno de desarrollo.
+
+```powershell
+docker compose -f compose.experiments.yml build backend frontend ai
+```
+
+El comando genera `cinetrux/backend:local`, `cinetrux/frontend:local` y `cinetrux/ml:local`. PostgreSQL y Redis utilizan las imágenes oficiales configuradas en Compose.
+
+## Monitoreo del sistema
+
+- **Rendimiento y servicios** consulta NestJS, PostgreSQL, Redis y Flask cada cinco segundos. La gráfica muestra la utilización del bucle de eventos de Node.js y la proporción del límite del heap que está en uso. La memoria de Redis se muestra en MiB cuando el servidor carece de una cuota configurada.
+- **SmartQueue ML** permite iniciar una prueba de 5 a 1.000 participantes en un evento privado de laboratorio. La prueba cierra cinco ventanas de diez segundos, registra operaciones simuladas de reserva y compra y utiliza el mismo predictor y controlador de admisión que las demás corridas. La curva de riesgo predicho se interrumpe en las ventanas que emplean el fallback reactivo.
+- La prueba está habilitada en desarrollo. Se ejecuta una demostración a la vez y el panel conserva el historial de las corridas. El entorno Docker usa el modelo bootstrap de demostración salvo que se configure otro artefacto.
+
+## Comandos de diagnóstico
+
 ```powershell
 docker compose -f compose.experiments.yml ps
 docker compose -f compose.experiments.yml logs -f backend

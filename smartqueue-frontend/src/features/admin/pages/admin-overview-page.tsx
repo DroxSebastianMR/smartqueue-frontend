@@ -101,7 +101,7 @@ export function AdminOverviewPage() {
             {[['Backend API', data.services.api ? 'Disponible' : 'Sin conexión'], ['Base de datos', data.services.database ? 'Disponible' : 'Sin conexión'], ['Servicio ML', { available: 'Disponible', degraded: 'Modelo sin cargar', unavailable: 'Sin conexión' }[data.services.ml]]].map(([label, value]) =>
               <div key={label} className="flex justify-between gap-2 py-2.5"><dt>{label}</dt><dd className={value === 'Disponible' ? 'text-emerald-700' : 'text-amber-800'}>{value}</dd></div>)}
           </dl>
-          <Link to={PATHS.MONITORING} className="mt-3 inline-flex text-sm font-semibold text-blue-700 hover:underline">Ver monitoreo SmartQueue</Link>
+          <Link to={PATHS.MONITORING} className="mt-3 inline-flex text-sm font-semibold text-blue-700 hover:underline">Ver monitoreo del sistema</Link>
         </section>
       </div>
       <section className={`${panel} overflow-hidden`}>

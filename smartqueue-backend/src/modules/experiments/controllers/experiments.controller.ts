@@ -24,6 +24,8 @@ import { DemoQueueResponseDto } from "@/modules/experiments/dto/demo-queue-respo
 import { InjectDemoUsersDto } from "@/modules/experiments/dto/inject-demo-users.dto";
 import { ExperimentsService } from "@/modules/experiments/services/experiments.service";
 import { InjectDemoUsersService } from "@/modules/experiments/services/inject-demo-users.service";
+import { StartLiveExperimentDto } from "../dto/start-live-experiment.dto";
+import { LiveExperimentService } from "../services/live-experiment.service";
 
 @ApiTags("experiments")
 @ApiBearerAuth("access-token")
@@ -33,6 +35,7 @@ export class ExperimentsController {
   constructor(
     private readonly experiments: ExperimentsService,
     private readonly demoUsers: InjectDemoUsersService,
+    private readonly liveExperiment: LiveExperimentService,
   ) {}
 
   @Post()
@@ -40,6 +43,13 @@ export class ExperimentsController {
   @ApiOperation({ summary: "Iniciar una corrida reproducible" })
   start(@Body() dto: StartExperimentDto) {
     return this.experiments.start(dto);
+  }
+
+  @Post("live-demo")
+  @Permissions(Permission.QUEUE_CONTROL)
+  @ApiOperation({ summary: "Ejecutar una demostración predictiva aislada" })
+  startLive(@Body() dto: StartLiveExperimentDto) {
+    return this.liveExperiment.start(dto.count);
   }
 
   @Post(":id/demo-users")

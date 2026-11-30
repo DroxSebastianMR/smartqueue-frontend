@@ -1,4 +1,4 @@
-import { Activity, BrainCircuit, Building2, CalendarDays, ChartNoAxesCombined, Film, LayoutDashboard, Popcorn, Settings, ShieldCheck, Tag, Ticket, UsersRound, type LucideIcon } from 'lucide-react';
+import { Activity, Building2, CalendarDays, ChartNoAxesCombined, Film, LayoutDashboard, Popcorn, Settings, ShieldCheck, Tag, Ticket, UsersRound, type LucideIcon } from 'lucide-react';
 import { PATHS } from '@/app/router/constants/paths';
 
 type Entry = { label: string; to?: string; links?: Entry[] };
@@ -20,19 +20,7 @@ export const adminNavigation: { title: string; modules: AdminModule[] }[] = [
     { id: 'reports', label: 'Reportes', icon: ChartNoAxesCombined, to: PATHS.ADMIN_REPORTS },
   ] },
   { title: 'Tecnología e infraestructura', modules: [
-    { id: 'system', label: 'Monitoreo del sistema', icon: Activity, links: [
-      { label: 'Estado de servicios', to: `${PATHS.ADMIN}#estado-de-servicios` },
-      { label: 'Rendimiento y saturación', to: PATHS.MONITORING_SATURATION },
-      { label: 'Eventos e incidencias' },
-    ] },
-    { id: 'smartqueue', label: 'SmartQueue ML', icon: BrainCircuit, links: [
-      { label: 'Eventos de alta demanda' },
-      { label: 'Control de admisión', to: PATHS.MONITORING },
-      { label: 'Analítica de cola', to: PATHS.MONITORING_ANALYTICS },
-      { label: 'Decisiones registradas', to: PATHS.MONITORING_DECISIONS },
-      { label: 'Experimentos ML', to: PATHS.MONITORING_EXPERIMENTS },
-      { label: 'Historial de corridas', to: `${PATHS.MONITORING_EXPERIMENTS}#historial-de-corridas` },
-    ] },
+    { id: 'system', label: 'Monitoreo del sistema', icon: Activity, to: PATHS.MONITORING },
   ] },
   { title: 'Administración', modules: [
     { id: 'users', label: 'Usuarios y permisos', icon: UsersRound, links: [

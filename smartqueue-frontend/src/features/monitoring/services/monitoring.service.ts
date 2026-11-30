@@ -7,7 +7,24 @@ import type {
 import { apiGet, apiPost } from "@/infrastructure/api/client/axios.instance";
 import { API_ENDPOINTS } from "@/infrastructure/api/endpoints";
 
+export type SystemProbe = { state: 'online' | 'degraded' | 'offline' | 'disabled'; latencyMs: number | null };
+export type SystemSnapshot = {
+  intervalMs: number;
+  uptimeSeconds: number;
+  history: {
+    at: string;
+    eventLoopPercent: number | null;
+    heapPercent: number;
+    api: SystemProbe;
+    database: SystemProbe;
+    redis: SystemProbe & { memoryBytes: number | null; memoryPercent: number | null };
+    ml: SystemProbe;
+  }[];
+};
+
 export const monitoringService = {
+  system: () => apiGet<SystemSnapshot>('/admin/system-monitor'),
+  startLive: (count: number) => apiPost<{ id: string; count: number; durationSeconds: number }>('/experiments/live-demo', { count }),
   dashboard: (runId?: string): Promise<MonitoringDashboard> =>
     apiGet(
       API_ENDPOINTS.METRICS.DASHBOARD +

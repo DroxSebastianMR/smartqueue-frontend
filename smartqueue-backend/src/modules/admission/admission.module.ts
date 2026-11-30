@@ -12,5 +12,6 @@ import { AdmissionOrchestratorService } from "@/modules/admission/services/admis
   imports: [MlClientModule, AuthModule, QueueModule, MetricsModule],
   controllers: [AdmissionController],
   providers: [RunAdmissionService, AdmissionOrchestratorService],
+  exports: [AdmissionOrchestratorService],
 })
 export class AdmissionModule {}

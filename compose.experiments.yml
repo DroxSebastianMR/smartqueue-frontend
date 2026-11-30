@@ -28,6 +28,7 @@ services:
     volumes:
       - experiment_redis:/data
   ai:
+    image: cinetrux/ml:local
     build:
       context: ./smartqueue-ai
     environment:
@@ -45,6 +46,7 @@ services:
       retries: 20
       start_period: 10s
   backend:
+    image: cinetrux/backend:local
     build:
       context: ./smartqueue-backend
     environment:
@@ -89,6 +91,7 @@ services:
       retries: 30
       start_period: 30s
   frontend:
+    image: cinetrux/frontend:local
     build:
       context: ./smartqueue-frontend
     environment:

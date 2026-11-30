@@ -11,7 +11,6 @@ export function AdminLayout() {
   const [compact, setCompact] = useState(false);
   const [mobile, setMobile] = useState(false);
   const current = resolveAdminLocation(pathname, hash);
-  const legacyMonitoring = pathname.startsWith(PATHS.MONITORING);
   return (
     <div className="min-h-screen bg-[#F4F6FA] text-[#1E293B] lg:flex">
       {mobile && <button type="button" aria-label="Cerrar navegación" className="fixed inset-0 z-30 bg-slate-900/45 lg:hidden" onClick={() => setMobile(false)} />}
@@ -35,7 +34,7 @@ export function AdminLayout() {
           </nav>
           <Link to="/" className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" aria-label="Volver a CineTrux"><ArrowLeft size={16} /><span className="hidden sm:inline">CineTrux</span></Link>
         </header>
-        <main className={legacyMonitoring ? 'min-h-screen bg-[#07111f] text-slate-100' : undefined}><Outlet /></main>
+        <main><Outlet /></main>
       </div>
     </div>
   );
