@@ -30,7 +30,7 @@ async function bootstrap() {
   app.useGlobalFilters(new GlobalExceptionFilter());
   const port = Number(config.get("PORT", 3000));
   setupSwagger(app);
-  await app.listen(port, "0.0.0.0");
+  await app.listen(port, config.get<string>("HOST", "0.0.0.0"));
 }
 
 void bootstrap();

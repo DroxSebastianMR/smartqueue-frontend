@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { Injectable, Optional, type OnModuleInit } from "@nestjs/common";
+import { ConflictException, Injectable, Optional, type OnModuleInit } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "@/common/prisma/prisma.service";
 import {
   type CreateShowtimeDto,
@@ -52,6 +53,47 @@ export class InMemoryShowtimeRepository implements OnModuleInit {
     };
     this.records.set(showtime.id, showtime);
     return { ...showtime };
+  }
+  async saveScheduled(input: CreateShowtimeDto, cinemaSlug: string, id?: string): Promise<ShowtimeRecord> {
+    if (!this.db || !process.env.DATABASE_URL || process.env.NODE_ENV === "test")
+      return id ? this.update(id, input)! : this.create(input, cinemaSlug);
+    const startsAt = new Date(input.startsAt);
+    const endsAt = new Date(input.endsAt);
+    const bookingOpensAt = input.bookingOpensAt ? new Date(input.bookingOpensAt) : null;
+    const saved = await this.db.$transaction(async tx => {
+      const [room] = await tx.$queryRaw<{ cleanupBufferMinutes: number; status: string }[]>`SELECT "cleanupBufferMinutes", status FROM "Auditorium" WHERE id = ${input.auditoriumId} FOR UPDATE`;
+      if (!room || room.status !== "ACTIVE") throw new ConflictException("La sala no está activa");
+      if (id && !(await tx.showtime.findFirst({ where: { id, status: "SCHEDULED" }, select: { id: true } })))
+        throw new ConflictException("Solo se editan funciones programadas");
+      const gap = room.cleanupBufferMinutes * 60_000;
+      const overlap = await tx.showtime.findFirst({ where: {
+        id: id ? { not: id } : undefined,
+        auditoriumId: input.auditoriumId,
+        status: { not: "CANCELLED" },
+        startsAt: { lt: new Date(endsAt.getTime() + gap) },
+        endsAt: { gt: new Date(startsAt.getTime() - gap) },
+      }, select: { id: true } });
+      if (overlap) throw new ConflictException("La sala tiene una función solapada o dentro del tiempo de limpieza");
+      const data = { startsAt, endsAt, bookingOpensAt, basePriceCents: input.basePriceCents, currency: input.currency ?? "PEN" };
+      if (id) {
+        const result = await tx.showtime.updateMany({ where: { id, status: "SCHEDULED" }, data });
+        if (result.count !== 1) throw new ConflictException("Solo se editan funciones programadas");
+        return tx.showtime.findUniqueOrThrow({ where: { id } });
+      }
+      return tx.showtime.create({ data: { ...data, auditoriumId: input.auditoriumId, movieVersionId: input.movieVersionId } });
+    });
+    const record = { ...input, id: saved.id, cinemaSlug, status: saved.status as ShowtimeStatus, currency: saved.currency, bookingOpensAt: saved.bookingOpensAt?.toISOString() ?? null };
+    this.records.set(record.id, record);
+    return { ...record };
+  }
+  async saveStatus(id: string, status: ShowtimeStatus, previous: ShowtimeStatus): Promise<ShowtimeRecord> {
+    if (this.db && process.env.DATABASE_URL && process.env.NODE_ENV !== "test") {
+      const where: Prisma.ShowtimeWhereInput = { id, status: previous };
+      if (status === ShowtimeStatus.ON_SALE) where.startsAt = { gt: new Date() };
+      const result = await this.db.showtime.updateMany({ where, data: { status } });
+      if (result.count !== 1) throw new ConflictException("La función cambió de estado. Actualiza la programación");
+    }
+    return this.setStatus(id, status)!;
   }
   update(id: string, input: UpdateShowtimeDto): ShowtimeRecord | undefined {
     const showtime = this.records.get(id);

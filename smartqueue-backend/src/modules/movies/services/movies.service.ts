@@ -21,6 +21,8 @@ import { InMemoryMovieRepository } from "@/modules/movies/repositories/in-memory
 import { MoviePublicationStatus } from "@/modules/movies/enums/movie-catalog.enum";
 import { UpcomingMoviesQueryDto } from "@/modules/movies/dto/upcoming-movies-query.dto";
 
+const limaDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima" });
+
 @Injectable()
 export class MoviesService {
   constructor(
@@ -30,13 +32,13 @@ export class MoviesService {
 
   nowPlaying(query: ListQueryDto): Promise<Page<CatalogMovie>> {
     return this.cache.remember(
-      `movies:now-playing:${query.page}:${query.limit}`,
+      `movies:now-playing:${limaDate.format(new Date())}:${query.page}:${query.limit}`,
       () => paginate(this.repository.listNowPlaying(), query),
     );
   }
   upcoming(query: UpcomingMoviesQueryDto): Promise<Page<CatalogMovie>> {
     return this.cache.remember(
-      `movies:upcoming:${query.page}:${query.limit}`,
+      `movies:upcoming:${limaDate.format(new Date())}:${query.page}:${query.limit}`,
       () => paginate(this.repository.listUpcoming(), query),
     );
   }

@@ -28,11 +28,17 @@ export interface StoredMovieAsset extends CreateMovieAssetDto {
 export interface ManagedMovie extends CatalogMovie {
   publicationStatus: MoviePublicationStatus;
   sections: MovieCatalogSection[];
+  placements: (Placement & { section: MovieCatalogSection })[];
+}
+interface Placement {
+  priority: number;
+  startsAt?: string | null;
+  endsAt?: string | null;
 }
 interface MovieState {
   movie: CatalogMovie;
   status: MoviePublicationStatus;
-  placements: Map<MovieCatalogSection, number>;
+  placements: Map<MovieCatalogSection, Placement>;
   assets: StoredMovieAsset[];
 }
 
@@ -55,7 +61,7 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
       movies.forEach((movie, priority) => {
         const existing = this.records.get(movie.slug);
         if (existing) {
-          existing.placements.set(section, priority);
+          existing.placements.set(section, { priority });
           return;
         }
         this.records.set(movie.slug, {
@@ -68,7 +74,7 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
             })),
           },
           status: MoviePublicationStatus.PUBLISHED,
-          placements: new Map([[section, priority]]),
+          placements: new Map([[section, { priority }]]),
           assets: [],
         });
       });
@@ -97,7 +103,11 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
           presale: release?.status === "PRESALE",
         },
         status: row.publicationStatus as MoviePublicationStatus,
-        placements: new Map(row.placements.map((item) => [item.section as MovieCatalogSection, item.priority])),
+        placements: new Map(row.placements.map((item) => [item.section as MovieCatalogSection, {
+          priority: item.priority,
+          startsAt: item.startsAt?.toISOString() ?? null,
+          endsAt: item.endsAt?.toISOString() ?? null,
+        }])),
         assets: row.assets.map((item) => ({ id: item.id, kind: item.kind as MovieAssetKind, url: item.url, provider: item.provider as MovieMediaProvider, locale: item.locale })),
       });
     }
@@ -211,12 +221,19 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
   setPlacement(
     slug: string,
     section: MovieCatalogSection,
-    priority: number,
+    placement: Placement,
+    replaceOther = false,
   ): ManagedMovie | undefined {
     const state = this.records.get(slug);
     if (!state || state.status !== MoviePublicationStatus.PUBLISHED)
       return undefined;
-    state.placements.set(section, priority);
+    const previous = state.placements.get(section);
+    if (replaceOther) state.placements.clear();
+    state.placements.set(section, {
+      priority: placement.priority,
+      startsAt: placement.startsAt === undefined ? previous?.startsAt : placement.startsAt,
+      endsAt: placement.endsAt === undefined ? previous?.endsAt : placement.endsAt,
+    });
     return this.managed(state);
   }
   removePlacement(slug: string, section: MovieCatalogSection): boolean {
@@ -274,15 +291,17 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
   }
 
   private inSection(section: MovieCatalogSection): CatalogMovie[] {
+    const now = Date.now();
     return [...this.records.values()]
-      .filter(
-        (state) =>
-          state.status === MoviePublicationStatus.PUBLISHED &&
-          state.placements.has(section),
-      )
+      .filter(state => {
+        const placement = state.placements.get(section);
+        return state.status === MoviePublicationStatus.PUBLISHED && placement &&
+          (!placement.startsAt || Date.parse(placement.startsAt) <= now) &&
+          (!placement.endsAt || Date.parse(placement.endsAt) > now);
+      })
       .sort(
         (a, b) =>
-          (a.placements.get(section) ?? 0) - (b.placements.get(section) ?? 0),
+          (a.placements.get(section)?.priority ?? 0) - (b.placements.get(section)?.priority ?? 0),
       )
       .map((state) => this.copyMovie(state.movie));
   }
@@ -291,6 +310,7 @@ export class InMemoryMovieRepository extends DemoCatalogRepository implements On
       ...this.copyMovie(state.movie),
       publicationStatus: state.status,
       sections: [...state.placements.keys()],
+      placements: [...state.placements].map(([section, placement]) => ({ section, ...placement })),
     };
   }
   private copyMovie(movie: CatalogMovie): CatalogMovie {

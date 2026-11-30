@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
 import { SeatAvailability, SeatMapDto, SeatSelectionDto } from '@/modules/showtimes/dto/seat-map.dto';
+import { isShowtimeBookable, occupiedTickets } from './showtime-availability';
 
 @Injectable()
 export class SeatMapService {
@@ -14,14 +15,7 @@ export class SeatMapService {
         movieVersion: { include: { movie: true } },
         auditorium: { include: { cinema: true, seats: true } },
         tickets: {
-          where: { OR: [
-            { status: { in: ['PAID', 'USED'] } },
-            { status: 'RESERVED', OR: [
-              { orderId: null },
-              { order: { status: 'PENDING_PAYMENT', expiresAt: { gt: now } } },
-              { order: { status: 'PAID' } },
-            ] },
-          ] },
+          where: occupiedTickets(now),
           select: { seatId: true },
         },
       },
@@ -35,9 +29,7 @@ export class SeatMapService {
       startsAt: showtime.startsAt.toISOString(), format: version.format,
       audioLanguage: version.audioLanguageCode, basePriceCents: showtime.basePriceCents,
       currency: showtime.currency, maxSelection: 6, observedAt: now.toISOString(),
-      bookable: showtime.status === 'ON_SALE' && showtime.startsAt > now &&
-        (!showtime.bookingOpensAt || showtime.bookingOpensAt <= now) &&
-        room.status === 'ACTIVE' && room.cinema.status === 'ACTIVE',
+      bookable: isShowtimeBookable(showtime, room, now),
       seats: room.seats.sort((a, b) => a.row.localeCompare(b.row, 'es', { numeric: true }) || a.number - b.number)
         .map((seat) => ({ id: seat.id, row: seat.row, number: seat.number, type: seat.type,
           availability: seat.status !== 'AVAILABLE' ? SeatAvailability.UNAVAILABLE :
@@ -52,6 +44,6 @@ export class SeatMapService {
     if (selected.length !== seatIds.length || selected.some((seat) => seat.availability !== SeatAvailability.AVAILABLE)) {
       throw new ConflictException('Una de las butacas ya no está disponible. Actualiza tu selección.');
     }
-    return { showtimeId, seats: selected, totalCents: selected.length * map.basePriceCents, currency: map.currency, reserved: false };
+    return { showtimeId, format: map.format, seats: selected, totalCents: selected.length * map.basePriceCents, currency: map.currency, reserved: false };
   }
 }

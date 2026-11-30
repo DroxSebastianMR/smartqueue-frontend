@@ -1,7 +1,7 @@
 export const MOVIE_PUBLICATION_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
 
 export type MoviePublicationStatus = (typeof MOVIE_PUBLICATION_STATUSES)[number];
-export type AdminCatalogFilter = 'ALL' | 'NOW_PLAYING' | 'UPCOMING' | MoviePublicationStatus;
+export type AdminCatalogFilter = 'ALL' | 'NOW_PLAYING' | 'UPCOMING' | 'PRESALE' | MoviePublicationStatus;
 export type MovieCatalogSection = 'NOW_PLAYING' | 'UPCOMING';
 
 export interface AdminMovieVersion {
@@ -25,6 +25,7 @@ export interface AdminMovie {
   presale: boolean;
   publicationStatus: MoviePublicationStatus;
   sections: string[];
+  placements?: { section: MovieCatalogSection; priority: number; startsAt?: string | null; endsAt?: string | null }[];
 }
 
 export interface AdminMoviePage {
@@ -40,6 +41,9 @@ export interface AdminMoviePage {
 }
 
 export interface AdminMoviesQuery {
+  presale?: boolean;
+  format?: string;
+  ageRating?: string;
   page?: number;
   limit?: number;
   search?: string;

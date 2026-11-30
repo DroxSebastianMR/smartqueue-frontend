@@ -9,7 +9,7 @@ export class TicketPricingController {
   constructor(private readonly pricing: TicketPricingService) {}
   @Get(':id/ticket-rates')
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Tarifas por función', description: 'Política demo: general 100%, niños 80%, adulto mayor 70% del precio persistido. No constituye una política comercial definitiva.' })
+  @ApiOperation({ summary: 'Tarifas por función', description: 'Aplica la configuración de tarifas al precio base guardado de la función.' })
   @ApiOkResponse({ type: TicketRatesDto })
   @ApiNotFoundResponse({ description: 'Función inexistente' })
   rates(@Param('id', ParseUUIDPipe) id: string) { return this.pricing.rates(id); }

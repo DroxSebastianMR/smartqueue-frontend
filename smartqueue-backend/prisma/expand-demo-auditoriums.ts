@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
 
 // Additive, repeatable demo layout. Never deletes seats or changes existing tickets.
-export async function expandDemoAuditoriums(db) {
+export async function expandDemoAuditoriums(db: PrismaClient) {
   if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
     throw new Error('Demo seed disabled in production');
   }
@@ -11,7 +11,7 @@ export async function expandDemoAuditoriums(db) {
   });
   for (const room of rooms) {
     await db.$transaction(async (tx) => {
-      const data = [...'ABCDEFGHIJ'].flatMap((row) =>
+      const data: Prisma.SeatCreateManyInput[] = [...'ABCDEFGHIJ'].flatMap((row) =>
         Array.from({ length: 14 }, (_, i) => i + 1)
           .filter((number) => number !== 9 && number !== 10)
           .map((number) => ({

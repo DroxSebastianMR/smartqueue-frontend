@@ -21,7 +21,6 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { ErrorResponseDto } from "@/common/dto/error-response.dto";
-import { type Page } from "@/modules/catalog/dto/list-query.dto";
 import { Permissions } from "@/modules/auth/decorators/permissions.decorator";
 import { Permission } from "@/modules/auth/enums/permission.enum";
 import { AccessTokenGuard } from "@/modules/auth/guards/access-token.guard";
@@ -69,15 +68,15 @@ export class AdminShowtimesController {
     summary: "Listar funciones, incluidas canceladas y terminadas",
   })
   @ApiOkResponse({ type: ShowtimePageDto })
-  list(@Query() query: ShowtimeQueryDto): Page<ShowtimeRecord> {
-    return this.showtimes.list(query, true);
+  list(@Query() query: ShowtimeQueryDto) {
+    return this.showtimes.listAdmin(query);
   }
 
   @Post()
   @ApiOperation({ summary: "Programar función en una sala" })
   @ApiCreatedResponse({ type: ShowtimeResponseDto })
-  create(@Body() input: CreateShowtimeDto): ShowtimeRecord {
-    return this.showtimes.create(input);
+  create(@Body() input: CreateShowtimeDto): Promise<ShowtimeRecord> {
+    return this.showtimes.schedule(input);
   }
 
   @Patch(":id")
@@ -86,23 +85,23 @@ export class AdminShowtimesController {
   update(
     @Param("id") id: string,
     @Body() input: UpdateShowtimeDto,
-  ): ShowtimeRecord {
-    return this.showtimes.update(id, input);
+  ): Promise<ShowtimeRecord> {
+    return this.showtimes.reschedule(id, input);
   }
 
   @Post(":id/on-sale")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Habilitar venta tras configurar butacas" })
   @ApiOkResponse({ type: ShowtimeResponseDto })
-  onSale(@Param("id") id: string): ShowtimeRecord {
-    return this.showtimes.onSale(id);
+  onSale(@Param("id") id: string): Promise<ShowtimeRecord> {
+    return this.showtimes.publish(id);
   }
 
   @Post(":id/cancel")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Cancelar función conservando el historial" })
   @ApiOkResponse({ type: ShowtimeResponseDto })
-  cancel(@Param("id") id: string): ShowtimeRecord {
-    return this.showtimes.cancel(id);
+  cancel(@Param("id") id: string): Promise<ShowtimeRecord> {
+    return this.showtimes.cancelScheduled(id);
   }
 }

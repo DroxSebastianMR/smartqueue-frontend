@@ -206,14 +206,6 @@ enum AdvertisementPlacement {
   CHECKOUT
 }
 
-enum ConcessionCategory {
-  COMBO
-  POPCORN
-  BEVERAGE
-  SNACK
-  CANDY
-}
-
 model User {
   id             String                 @id @default(uuid())
   email          String                 @unique
@@ -478,12 +470,19 @@ model Promotion {
   @@index([status, startsAt, endsAt])
 }
 
+model ConcessionProductCategory {
+  code     String @id
+  name     String @unique
+  products ConcessionProduct[]
+}
+
 model ConcessionProduct {
   id          String             @id @default(uuid())
   slug        String             @unique
   name        String
   description String?
-  category    ConcessionCategory
+  category    String
+  productCategory ConcessionProductCategory @relation(fields: [category], references: [code])
   imageUrl    String?
   priceCents  Int
   currency    String             @default("PEN") @db.VarChar(3)
@@ -515,6 +514,24 @@ model Showtime {
   @@index([auditoriumId, startsAt])
   @@index([movieVersionId, startsAt])
   @@index([status, startsAt])
+}
+
+model TicketTariff {
+  id                Int @id
+  twoDCents         Int
+  threeDCents       Int
+  infinityCents     Int
+  childPercent      Int
+  seniorPercent     Int
+}
+
+model CustomTicketCategory {
+  id          String             @id @default(cuid())
+  label       String
+  description String
+  percent     Int
+  formats     ProjectionFormat[]
+  enabled     Boolean            @default(true)
 }
 
 model Ticket {

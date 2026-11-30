@@ -38,6 +38,7 @@ export class ManageMoviesService {
 
   list(query: AdminMovieQueryDto): Page<ManagedMovie> {
     const term = query.search?.trim().toLocaleLowerCase("es-PE");
+    const rating = query.ageRating?.trim().toLocaleLowerCase("es-PE");
     return paginate(
       this.repository
         .listAll()
@@ -49,8 +50,11 @@ export class ManageMoviesService {
         )
         .filter(
           (movie) =>
-            !term || movie.title.toLocaleLowerCase("es-PE").includes(term),
-        ),
+            !term || movie.title.toLocaleLowerCase("es-PE").includes(term) || movie.slug.includes(term),
+        )
+        .filter((movie) => !query.format || movie.versions.some((version) => version.format === query.format))
+        .filter((movie) => !query.presale || movie.presale)
+        .filter((movie) => !rating || movie.ageRating?.toLocaleLowerCase("es-PE") === rating),
       query,
     );
   }
@@ -148,18 +152,51 @@ export class ManageMoviesService {
     const current = this.detail(slug);
     if (current.publicationStatus !== MoviePublicationStatus.PUBLISHED)
       this.conflict("Publica la película antes de colocarla en portada");
+    const currentPlacement = current.placements.find(item => item.section === section);
+    const releaseDate = input.releaseDate ? this.parseCatalogDate(input.releaseDate) : undefined;
+    const startsAt = input.startDate ? new Date(this.parseCatalogDate(input.startDate).getTime() + 5 * 3_600_000) : input.startDate;
+    const endsAt = input.endDate ? new Date(this.parseCatalogDate(input.endDate).getTime() + 29 * 3_600_000) : input.endDate;
+    const start = startsAt === undefined ? currentPlacement?.startsAt : startsAt;
+    const end = endsAt === undefined ? currentPlacement?.endsAt : endsAt;
+    if (start && end && new Date(start).getTime() >= new Date(end).getTime())
+      this.conflict("La fecha final debe ser igual o posterior a la fecha de inicio");
     if (this.dbEnabled()) {
       const movieId = await this.movieId(slug);
-      await this.db!.movieCatalogPlacement.upsert({
-        where: { movieId_section: { movieId, section } },
-        create: { movieId, section, priority: input.priority },
-        update: { priority: input.priority },
+      const data = { priority: input.priority, startsAt, endsAt };
+      await this.db!.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM "Movie" WHERE id = ${movieId} FOR UPDATE`;
+        if (releaseDate) {
+          await tx.movie.update({ where: { id: movieId }, data: { releaseDate } });
+          await tx.movieRelease.upsert({
+            where: { movieId_countryCode: { movieId, countryCode: "PE" } },
+            create: { movieId, countryCode: "PE", releaseDate },
+            update: { releaseDate },
+          });
+        }
+        await tx.movieCatalogPlacement.upsert({
+          where: { movieId_section: { movieId, section } },
+          create: { movieId, section, ...data },
+          update: data,
+        });
+        if (input.replaceOther) await tx.movieCatalogPlacement.deleteMany({ where: { movieId, section: { not: section } } });
       });
       await this.refresh(); return this.detail(slug);
     }
-    const movie = this.repository.setPlacement(slug, section, input.priority)!;
+    if (releaseDate) this.repository.update(slug, { releaseDate: input.releaseDate });
+    const movie = this.repository.setPlacement(slug, section, {
+      priority: input.priority,
+      startsAt: startsAt instanceof Date ? startsAt.toISOString() : startsAt,
+      endsAt: endsAt instanceof Date ? endsAt.toISOString() : endsAt,
+    }, input.replaceOther)!;
     await this.cache.invalidate("movies");
     return movie;
+  }
+
+  private parseCatalogDate(value: string): Date {
+    const date = new Date(`${value}T00:00:00Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value)
+      this.conflict("Ingresa una fecha de calendario válida");
+    return date;
   }
   async unplace(slug: string, section: MovieCatalogSection): Promise<void> {
     this.detail(slug);

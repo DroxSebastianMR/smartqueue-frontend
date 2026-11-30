@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Injectable, Optional, type OnModuleInit } from "@nestjs/common";
 import { PrismaService } from "@/common/prisma/prisma.service";
+import { Prisma } from "@prisma/client";
 import { MovieProjectionFormat } from "@/modules/movies/enums/movie-catalog.enum";
 import {
   type CreateCinemaDto,
@@ -101,6 +102,20 @@ export class InMemoryCinemaRepository implements OnModuleInit {
     this.cinemas.set(input.slug, cinema);
     return { ...cinema };
   }
+  async registerCinema(input: CreateCinemaDto): Promise<CinemaRecord | undefined> {
+    if (!this.db || !process.env.DATABASE_URL || process.env.NODE_ENV === "test") {
+      return this.createCinema(input);
+    }
+    try {
+      const row = await this.db.cinema.create({ data: input });
+      const cinema: CinemaRecord = { ...input, id: row.id, status: CinemaStatus.ACTIVE, countryCode: row.countryCode };
+      this.cinemas.set(cinema.slug, cinema);
+      return { ...cinema };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return undefined;
+      throw error;
+    }
+  }
   updateCinema(slug: string, input: UpdateCinemaDto): CinemaRecord | undefined {
     const cinema = this.cinemas.get(slug);
     if (!cinema) return undefined;
@@ -148,13 +163,23 @@ export class InMemoryCinemaRepository implements OnModuleInit {
     this.auditoriums.set(room.id, room);
     return this.findAuditorium(room.id);
   }
-  updateAuditorium(
+  async updateAuditorium(
     id: string,
     input: UpdateAuditoriumDto,
-  ): AuditoriumRecord | undefined {
+  ): Promise<AuditoriumRecord | undefined> {
     const room = this.auditoriums.get(id);
     if (!room) return undefined;
-    Object.assign(room, input);
+    if (this.db && process.env.DATABASE_URL && process.env.NODE_ENV !== "test") {
+      const saved = await this.db.auditorium.update({ where: { id }, data: input });
+      this.auditoriums.set(id, {
+        ...room,
+        name: saved.name,
+        capacity: saved.capacity,
+        status: saved.status as AuditoriumStatus,
+        supportedFormats: saved.supportedFormats as MovieProjectionFormat[],
+        cleanupBufferMinutes: saved.cleanupBufferMinutes,
+      });
+    } else Object.assign(room, input);
     return this.findAuditorium(id);
   }
   setAuditoriumStatus(

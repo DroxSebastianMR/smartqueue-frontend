@@ -7,6 +7,7 @@ import {
 import { Type } from "class-transformer";
 import {
   IsArray,
+  ArrayNotEmpty,
   IsEnum,
   IsInt,
   IsOptional,
@@ -152,6 +153,7 @@ export class CreateAuditoriumDto {
   capacity!: number;
   @ApiProperty({ enum: MovieProjectionFormat, isArray: true })
   @IsArray()
+  @ArrayNotEmpty()
   @IsEnum(MovieProjectionFormat, { each: true })
   supportedFormats!: MovieProjectionFormat[];
   @ApiPropertyOptional({

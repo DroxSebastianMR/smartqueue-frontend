@@ -52,6 +52,8 @@ export class UpdateShowtimeDto extends PartialType(
   ] as const),
 ) {}
 export class ShowtimeResponseDto extends CreateShowtimeDto {
+  @ApiPropertyOptional({ description: "Título incluido en la lista administrativa" })
+  movieTitle?: string;
   @ApiProperty({ format: "uuid" }) id!: string;
   @ApiProperty({ example: "cinetrux-centro" }) cinemaSlug!: string;
   @ApiProperty({ enum: ShowtimeStatus }) status!: ShowtimeStatus;
@@ -61,6 +63,9 @@ export class ShowtimePageDto {
   @ApiProperty({ type: PageMetaDto }) meta!: PageMetaDto;
 }
 export class ShowtimeQueryDto extends ListQueryDto {
+  @IsOptional()
+  @IsUUID()
+  auditoriumId?: string;
   @ApiPropertyOptional({ example: "Lima" })
   @IsOptional()
   @IsString()

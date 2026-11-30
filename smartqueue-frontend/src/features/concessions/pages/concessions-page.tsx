@@ -3,16 +3,20 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
-import { CONCESSION_CATEGORY_LABELS, ConcessionCategory } from '@/features/concessions/enums/concession-category.enum';
 import { ConcessionCard } from '@/features/concessions/components/concession-card';
-import { useConcessionsCatalog } from '@/features/concessions/hooks/use-concessions';
-
-const categories = Object.values(ConcessionCategory);
+import { useConcessionCategories, useConcessionsCatalog } from '@/features/concessions/hooks/use-concessions';
 
 export function ConcessionsPage() {
-  const [category, setCategory] = useState<ConcessionCategory | undefined>();
-  const catalog = useConcessionsCatalog(category);
-  const featured = useMemo(() => catalog.data?.find((product) => product.featured) ?? catalog.data?.[0], [catalog.data]);
+  const [category, setCategory] = useState<string>();
+  const [page, setPage] = useState(1);
+  const categories = useConcessionCategories();
+  const catalog = useConcessionsCatalog(category, page);
+  const products = catalog.data?.data;
+  const featured = useMemo(() => products?.find(product => product.featured) ?? products?.[0], [products]);
+  function selectCategory(code?: string) {
+    setCategory(code);
+    setPage(1);
+  }
 
   return (
     <main className="min-h-screen bg-[#080a0e] pt-28 text-white">
@@ -35,10 +39,15 @@ export function ConcessionsPage() {
 
       <section className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:px-10">
         <div className="flex flex-col gap-5 border-b border-white/10 pb-8 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[.25em] text-sky-200">Menú de dulcería</p><h2 className="mt-3 text-3xl font-semibold">Elige algo para tu función</h2></div><p className="text-sm text-zinc-500">Los productos se añadirán al resumen de compra.</p></div>
-        <div className="no-scrollbar mt-6 flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}><button type="button" onClick={() => setCategory(undefined)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${!category ? 'border-sky-200 bg-sky-200 text-slate-950' : 'border-white/10 text-zinc-300 hover:bg-white/[.06]'}`}>Todo el menú</button>{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${category === item ? 'border-sky-200 bg-sky-200 text-slate-950' : 'border-white/10 text-zinc-300 hover:bg-white/[.06]'}`}>{CONCESSION_CATEGORY_LABELS[item]}</button>)}</div>
+        <div className="no-scrollbar mt-6 flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}><button type="button" onClick={() => selectCategory()} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${!category ? 'border-sky-200 bg-sky-200 text-slate-950' : 'border-white/10 text-zinc-300 hover:bg-white/[.06]'}`}>Todo el menú</button>{categories.data?.map((item) => <button key={item.code} type="button" onClick={() => selectCategory(item.code)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${category === item.code ? 'border-sky-200 bg-sky-200 text-slate-950' : 'border-white/10 text-zinc-300 hover:bg-white/[.06]'}`}>{item.name}</button>)}</div>
         {catalog.isPending && <p className="mt-10 text-sm text-zinc-400">Cargando menú de dulcería…</p>}
         {catalog.isError && <p role="alert" className="mt-10 text-sm text-amber-200">No pudimos cargar el catálogo de dulcería.</p>}
-        {catalog.data && <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{catalog.data.map((product) => <ConcessionCard key={product.id} product={product} />)}</div>}
+        {products?.length === 0 && <p className="mt-10 text-sm text-zinc-400">No hay productos disponibles en esta selección.</p>}
+        {!!products?.length && <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{products.map(product => <ConcessionCard key={product.id} product={product} categoryName={categories.data?.find(item => item.code === product.category)?.name} />)}</div>}
+        {(page > 1 || catalog.data?.meta.hasNextPage) && <div className="mt-6 flex gap-3">
+          <Button disabled={page === 1} onClick={() => setPage(page - 1)}>Anterior</Button>
+          <Button disabled={!catalog.data?.meta.hasNextPage} onClick={() => setPage(page + 1)}>Siguiente</Button>
+        </div>}
       </section>
     </main>
   );

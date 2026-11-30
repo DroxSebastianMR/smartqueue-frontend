@@ -12,6 +12,11 @@ import type { Page } from "@/modules/catalog/dto/list-query.dto";
 export class ConcessionsController {
   constructor(private readonly concessions: ConcessionsService) {}
 
+  @Get("categories")
+  categories() {
+    return this.concessions.categories();
+  }
+
   @Get("catalog")
   @ApiOperation({ summary: "Catálogo de dulcería disponible para complementar una compra" })
   @ApiOkResponse({ type: ConcessionProductPageDto })

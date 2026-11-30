@@ -1,20 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { ValidateSeatSelectionDto } from './seat-map.dto';
 
 export enum TicketCategory { GENERAL = 'GENERAL', CHILD = 'CHILD', SENIOR = 'SENIOR' }
 export class TicketQuantityDto {
-  @ApiProperty({ enum: TicketCategory }) @IsEnum(TicketCategory) category!: TicketCategory;
+  @ApiProperty({ example: TicketCategory.GENERAL }) @Matches(/^[A-Za-z0-9_-]{1,64}$/) category!: string;
   @ApiProperty({ minimum: 1, maximum: 6 }) @IsInt() @Min(1) @Max(6) quantity!: number;
 }
 export class TicketQuoteRequestDto extends ValidateSeatSelectionDto {
-  @ApiProperty({ type: [TicketQuantityDto], minItems: 1, maxItems: 3 })
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(3) @ValidateNested({ each: true }) @Type(() => TicketQuantityDto)
+  @ApiProperty({ type: [TicketQuantityDto], minItems: 1, maxItems: 6 })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => TicketQuantityDto)
   tickets!: TicketQuantityDto[];
 }
 export class TicketRateDto {
-  @ApiProperty({ enum: TicketCategory }) category!: TicketCategory;
+  @ApiProperty({ example: TicketCategory.GENERAL }) category!: string;
   @ApiProperty() label!: string;
   @ApiProperty() description!: string;
   @ApiProperty() unitPriceCents!: number;

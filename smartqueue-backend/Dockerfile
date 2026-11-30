@@ -30,4 +30,4 @@ COPY --from=build /app/dist ./dist
 
 EXPOSE 3001
 
-CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node prisma/seed.mjs && node dist/main.js"]
+CMD ["sh", "-c", "pnpm exec prisma migrate deploy && pnpm prisma:seed && node dist/main.js"]

@@ -1,9 +1,9 @@
 import { createHash, randomBytes, scryptSync } from 'node:crypto';
-import { PrismaClient } from '@prisma/client';
-import { expandDemoAuditoriums } from './expand-demo-auditoriums.mjs';
+import { PrismaClient, type Genre, type Prisma, type ProjectionFormat } from '@prisma/client';
+import { expandDemoAuditoriums } from './expand-demo-auditoriums.ts';
 
 const db = new PrismaClient({ log: ['error'] });
-const uid = (key) => {
+const uid = (key: string) => {
   const x = createHash('sha256').update(`cinetrux-demo-v1:${key}`).digest('hex');
   return `${x.slice(0, 8)}-${x.slice(8, 12)}-4${x.slice(13, 16)}-a${x.slice(17, 20)}-${x.slice(20, 32)}`;
 };
@@ -28,7 +28,7 @@ const titles = [
   ['the-odyssey-2026', 'The Odyssey', 'https://cdn.posteritati.com/posters/000/000/079/359/the-odyssey-md-web.jpg', 'UPCOMING'],
   ['godzilla-minus-zero', 'Godzilla Minus Zero', 'https://images.squarespace-cdn.com/content/v1/5bbcad0f2727be3646b9fee1/23b248aa-b236-4ecd-a1af-e926ea528e81/IMG_1910.jpeg', 'UPCOMING'],
   ['dune-part-three', 'Dune: Part Three', 'https://www.impawards.com/2026/posters/dune_part_three_xlg.jpg', 'UPCOMING'],
-];
+] as const;
 
 // Metadata used by the local catalogue only.  It is deliberately deterministic,
 // additive and clearly marked as demo content; it is not a commercial release
@@ -104,7 +104,7 @@ const movieProfiles = {
     synopsis: 'El equilibrio entre poder, destino y desierto llega a una nueva etapa decisiva.',
     genres: ['Ciencia ficción', 'Aventura'], formats: ['TWO_D', 'INFINITY_VISION'],
   },
-};
+} satisfies Record<(typeof titles)[number][0], { durationMin: number; ageRating: string; originalLanguageCode: string; synopsis: string; genres: string[]; formats: ProjectionFormat[] }>;
 
 const genreDefinitions = [
   ['accion', 'Acción'], ['animacion', 'Animación'], ['aventura', 'Aventura'],
@@ -117,17 +117,17 @@ const locations = [
   ['cinetrux-primavera', 'Cinetrux Demo Primavera', 'Santiago de Surco', -12.1110, -76.9932],
   ['cinetrux-miraflores', 'Cinetrux Demo Miraflores', 'Miraflores', -12.1211, -77.0297],
   ['cinetrux-trujillo', 'Cinetrux Demo Trujillo', 'Trujillo', -8.1116, -79.0287],
-];
+] as const;
 
 async function users() {
-  for (const [role, email] of [['ADMIN', 'admin.seed@cinetrux.invalid'], ['CUSTOMER', 'cliente.seed@cinetrux.invalid']]) {
+  for (const [role, email] of [['ADMIN', 'admin.seed@cinetrux.invalid'], ['CUSTOMER', 'cliente.seed@cinetrux.invalid']] as const) {
     const user = await db.user.upsert({ where: { email }, update: {}, create: { id: uid(`user:${role}`), email, passwordHash: unusedPasswordHash(), status: 'DISABLED' } });
     await db.userRoleAssignment.upsert({ where: { id: uid(`role:${role}`) }, update: {}, create: { id: uid(`role:${role}`), userId: user.id, role } });
   }
 }
 
 async function catalog() {
-  const genresByName = new Map();
+  const genresByName = new Map<string, Genre>();
   for (const [slug, name] of genreDefinitions) {
     const genre = await db.genre.upsert({
       where: { slug },
@@ -163,6 +163,7 @@ async function catalog() {
     });
     for (const genreName of profile.genres) {
       const genre = genresByName.get(genreName);
+      if (!genre) throw new Error(`Unknown demo genre: ${genreName}`);
       await db.movieGenre.upsert({
         where: { movieId_genreId: { movieId: movie.id, genreId: genre.id } },
         update: {}, create: { movieId: movie.id, genreId: genre.id },
@@ -190,7 +191,7 @@ async function catalog() {
     { key: 'street-fighter', movieSlug: 'street-fighter-2026', title: 'Street Fighter', logoUrl: null, backdropUrl: 'https://cdn.kinocheck.com/i/w%3D1200/9hgzyq4ym3.jpg', videoUrl: null, videoProvider: null, ctaLabel: 'Conocer estreno', ctaHref: '/peliculas/street-fighter-2026', priority: 2 },
     { key: 'whalefall', movieSlug: 'whalefall-2026', title: 'Whalefall', logoUrl: null, backdropUrl: 'https://cdn.moviefone.com/admin-uploads/highlights/images/whalefall-official-teaser-poster_1781031419.webp', videoUrl: null, videoProvider: null, ctaLabel: 'Conocer estreno', ctaHref: '/peliculas/whalefall-2026', priority: 3 },
     { key: 'odyssey', movieSlug: 'the-odyssey-2026', title: 'The Odyssey', logoUrl: null, backdropUrl: 'https://cdn.posteritati.com/posters/000/000/079/359/the-odyssey-md-web.jpg', videoUrl: null, videoProvider: null, ctaLabel: 'Conocer estreno', ctaHref: '/peliculas/the-odyssey-2026', priority: 4 },
-  ];
+  ] as const;
   for (const banner of bannerDefinitions) {
     const bannerMovie = await db.movie.findUniqueOrThrow({ where: { slug: banner.movieSlug } });
     await db.banner.upsert({
@@ -241,7 +242,7 @@ async function catalog() {
     { slug: 'agua-mineral', name: 'Agua mineral', description: 'Agua sin gas de 625 ml.', category: 'BEVERAGE', priceCents: 500, featured: false, priority: 6, imageUrl: 'https://images.unsplash.com/photo-1564419320461-6870880221ad?auto=format&fit=crop&w=900&q=85' },
     { slug: 'nachos-queso', name: 'Nachos con queso', description: 'Nachos crocantes acompañados de salsa de queso.', category: 'SNACK', priceCents: 1190, featured: true, priority: 7, imageUrl: 'https://images.unsplash.com/photo-1625944525533-473f1a3d54e7?auto=format&fit=crop&w=900&q=85' },
     { slug: 'chocolate-clasico', name: 'Chocolate clásico', description: 'Tableta de chocolate para la función.', category: 'CANDY', priceCents: 650, featured: false, priority: 8, imageUrl: 'https://images.unsplash.com/photo-1548907040-4d42f6a8f4d2?auto=format&fit=crop&w=900&q=85' },
-  ];
+  ] as const;
   for (const product of concessionProducts) {
     await db.concessionProduct.upsert({
       where: { slug: product.slug },
@@ -253,7 +254,7 @@ async function catalog() {
 
 async function theatres() {
   const limaToday = new Date(Date.now() - 5 * 60 * 60_000).toISOString().slice(0, 10);
-  const rooms = [
+  const rooms: { name: string; formats: ProjectionFormat[]; capacity: number; cleanup: number }[] = [
     { name: 'Sala Demo 1', formats: ['TWO_D', 'THREE_D'], capacity: 120, cleanup: 20 },
     { name: 'Sala Platinum', formats: ['TWO_D', 'THREE_D'], capacity: 96, cleanup: 25 },
     { name: 'Sala Infinity', formats: ['TWO_D', 'INFINITY_VISION'], capacity: 84, cleanup: 30 },
@@ -266,8 +267,8 @@ async function theatres() {
     ['avengers-doomsday', 'TWO_D'],
     ['avengers-doomsday', 'THREE_D'],
     ['avengers-doomsday', 'INFINITY_VISION'],
-  ];
-  const showtimesToCreate = [];
+  ] as const;
+  const showtimesToCreate: Prisma.ShowtimeCreateManyInput[] = [];
   for (const [slug, name, district, latitude, longitude] of locations) {
     const city = slug === 'cinetrux-trujillo' ? 'Trujillo' : 'Lima';
     const cinema = await db.cinema.upsert({ where: { slug }, update: { city, district, latitude, longitude }, create: { id: uid(`cinema:${slug}`), slug, name, city, region: city === 'Lima' ? 'Lima' : 'La Libertad', district, countryCode: 'PE', address: 'Ubicación aproximada de demostración; no existe sede comercial', timeZone: 'America/Lima', latitude, longitude } });
@@ -281,7 +282,7 @@ async function theatres() {
       });
       seededRooms.push(room);
       if (roomDefinition.name !== 'Sala Demo 1') {
-        const seats = [...'ABCDEFGH'].flatMap((row) =>
+        const seats: Prisma.SeatCreateManyInput[] = [...'ABCDEFGH'].flatMap((row) =>
           Array.from({ length: 12 }, (_, index) => ({
             id: uid(`seat:${roomKey}:${row}:${index + 1}`), auditoriumId: room.id,
             row, number: index + 1,
@@ -295,7 +296,7 @@ async function theatres() {
     for (let offset = 0; offset < 7; offset++) {
       const date = new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10);
       for (const [roomIndex, room] of seededRooms.entries()) {
-        const candidates = roomIndex === 2
+        const candidates: readonly (readonly [keyof typeof movieProfiles, ProjectionFormat])[] = roomIndex === 2
           ? [['avengers-doomsday', 'INFINITY_VISION'], ['the-odyssey-2026', 'INFINITY_VISION']]
           : roomIndex === 1
             ? [['avengers-doomsday', 'THREE_D'], ['street-fighter-2026', 'THREE_D'], ['godzilla-minus-zero', 'THREE_D']]
@@ -331,8 +332,9 @@ async function operations() {
 
 try {
   if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') throw new Error('Demo seed disabled in production');
-  await users(); await catalog(); await theatres(); await operations();
+  await users(); await catalog(); await theatres();
   await expandDemoAuditoriums(db);
+  await operations();
   const counts = await Promise.all([db.user.count(), db.movie.count(), db.cinema.count(), db.showtime.count(), db.ticket.count(), db.banner.count(), db.promotion.count(), db.concessionProduct.count()]);
   console.log(`Demo seed complete: users=${counts[0]}, movies=${counts[1]}, cinemas=${counts[2]}, showtimes=${counts[3]}, tickets=${counts[4]}, banners=${counts[5]}, promotions=${counts[6]}, concessions=${counts[7]}. Accounts are disabled; no charges created.`);
 } finally { await db.$disconnect(); }

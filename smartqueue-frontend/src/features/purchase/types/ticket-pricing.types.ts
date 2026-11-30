@@ -1,4 +1,4 @@
-export enum TicketCategory { GENERAL = 'GENERAL', CHILD = 'CHILD', SENIOR = 'SENIOR' }
+export type TicketCategory = string;
 export enum PaymentMethodCode { CARD = 'CARD', PREPAID_CARD = 'PREPAID_CARD', YAPE = 'YAPE', PAGOEFECTIVO = 'PAGOEFECTIVO', BANK_TRANSFER = 'BANK_TRANSFER', CASH = 'CASH', CARD_TERMINAL = 'CARD_TERMINAL' }
 export interface TicketRate { category: TicketCategory; label: string; description: string; unitPriceCents: number }
 export interface TicketRates { currency: string; policy: string; rates: TicketRate[] }

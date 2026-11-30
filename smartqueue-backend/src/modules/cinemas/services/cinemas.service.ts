@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { AppException } from "@/common/exceptions/app.exception";
 import { paginate, type Page } from "@/modules/catalog/dto/list-query.dto";
 import {
@@ -98,16 +99,11 @@ export class CinemasService {
       );
     return cinema!;
   }
-  create(input: CreateCinemaDto): CinemaRecord {
+  async create(input: CreateCinemaDto): Promise<CinemaRecord> {
     this.assertTimeZone(input.timeZone);
     this.assertCoordinates(input.latitude, input.longitude);
-    const cinema = this.repository.createCinema(input);
-    if (!cinema)
-      this.error(
-        CinemaCatalogErrorCode.CINEMA_CONFLICT,
-        "El slug del cine ya existe",
-        HttpStatus.CONFLICT,
-      );
+    const cinema = await this.repository.registerCinema(input);
+    if (!cinema) this.error(CinemaCatalogErrorCode.CINEMA_CONFLICT, "El slug del cine ya existe", HttpStatus.CONFLICT);
     return cinema!;
   }
   update(slug: string, input: UpdateCinemaDto): CinemaRecord {
@@ -175,22 +171,32 @@ export class CinemasService {
       );
     return room!;
   }
-  updateAuditorium(id: string, input: UpdateAuditoriumDto): AuditoriumRecord {
+  async updateAuditorium(id: string, input: UpdateAuditoriumDto): Promise<AuditoriumRecord> {
     const current = this.auditorium(id);
+    const changed: UpdateAuditoriumDto = {};
+    if (input.name !== undefined && input.name !== current.name) changed.name = input.name;
+    if (input.capacity !== undefined && input.capacity !== current.capacity) changed.capacity = input.capacity;
+    if (input.status !== undefined && input.status !== current.status) changed.status = input.status;
+    if (input.cleanupBufferMinutes !== undefined && input.cleanupBufferMinutes !== current.cleanupBufferMinutes)
+      changed.cleanupBufferMinutes = input.cleanupBufferMinutes;
+    if (input.supportedFormats && [...new Set(input.supportedFormats)].sort().join() !== [...current.supportedFormats].sort().join())
+      changed.supportedFormats = [...new Set(input.supportedFormats)];
+    if (!Object.keys(changed).length) return current;
     if (
       this.showtimes.hasActiveForAuditorium(id) &&
-      ((input.status && input.status !== AuditoriumStatus.ACTIVE) ||
-        input.supportedFormats ||
-        input.capacity !== undefined)
+      ((changed.status && changed.status !== AuditoriumStatus.ACTIVE) ||
+        changed.supportedFormats ||
+        changed.capacity !== undefined ||
+        changed.cleanupBufferMinutes !== undefined)
     )
       this.error(
         CinemaCatalogErrorCode.AUDITORIUM_CONFLICT,
-        "Cancela primero las funciones futuras antes de cambiar el aforo, formato o estado",
+        "Cancela primero las funciones futuras antes de cambiar el aforo, formatos, estado o tiempo de limpieza",
         HttpStatus.CONFLICT,
       );
     if (
-      input.capacity !== undefined &&
-      input.capacity < this.repository.listSeats(id).length
+      changed.capacity !== undefined &&
+      changed.capacity < this.repository.listSeats(id).length
     )
       this.error(
         CinemaCatalogErrorCode.AUDITORIUM_CONFLICT,
@@ -212,7 +218,14 @@ export class CinemasService {
         "El nombre de sala ya existe",
         HttpStatus.CONFLICT,
       );
-    return this.repository.updateAuditorium(id, input)!;
+    try {
+      return (await this.repository.updateAuditorium(id, changed))!;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        this.error(CinemaCatalogErrorCode.AUDITORIUM_CONFLICT, "El nombre de sala ya existe", HttpStatus.CONFLICT);
+      }
+      throw error;
+    }
   }
   closeAuditorium(id: string): void {
     this.auditorium(id);

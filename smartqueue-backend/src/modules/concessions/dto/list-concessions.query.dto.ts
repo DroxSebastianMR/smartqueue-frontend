@@ -1,14 +1,14 @@
 import { Type } from "class-transformer";
-import { IsBoolean, IsEnum, IsOptional } from "class-validator";
+import { IsBoolean, IsOptional, IsString, MaxLength } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { ConcessionCategory } from "@prisma/client";
 import { ListQueryDto } from "@/modules/catalog/dto/list-query.dto";
 
 export class ListConcessionsQueryDto extends ListQueryDto {
-  @ApiPropertyOptional({ enum: ConcessionCategory })
+  @ApiPropertyOptional({ example: "CANDY" })
   @IsOptional()
-  @IsEnum(ConcessionCategory)
-  category?: ConcessionCategory;
+  @IsString()
+  @MaxLength(80)
+  category?: string;
 
   @ApiPropertyOptional({ type: Boolean, description: "Solo productos destacados" })
   @IsOptional()

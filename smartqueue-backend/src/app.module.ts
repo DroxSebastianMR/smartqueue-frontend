@@ -20,8 +20,10 @@ import { MetricsModule } from "@/modules/metrics/metrics.module";
 import { QueueModule } from "@/modules/queue/queue.module";
 import { SalesModule } from "@/modules/sales/sales.module";
 import { ConcessionsModule } from "@/modules/concessions/concessions.module";
+import { AdminOverviewController } from "@/modules/admin-overview/admin-overview.controller";
 
 @Module({
+  controllers: [AdminOverviewController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true, load: [cacheConfig] }),
     CacheStoreModule,

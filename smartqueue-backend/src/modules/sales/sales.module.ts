@@ -6,10 +6,12 @@ import { SalesController } from "@/modules/sales/controllers/sales.controller";
 import { AuthModule } from "@/modules/auth/auth.module";
 import { QueueModule } from "@/modules/queue/queue.module";
 import { MetricsModule } from "@/modules/metrics/metrics.module";
+import { AdminCommercialController } from "./controllers/admin-commercial.controller";
+import { AdminCommercialService } from "./services/admin-commercial.service";
 
 @Module({
   imports: [AuthModule, QueueModule, MetricsModule],
-  controllers: [SalesController],
-  providers: [ReserveTicketsService, ConfirmPurchaseService],
+  controllers: [SalesController, AdminCommercialController],
+  providers: [ReserveTicketsService, ConfirmPurchaseService, AdminCommercialService],
 })
 export class SalesModule {}

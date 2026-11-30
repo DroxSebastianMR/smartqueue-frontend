@@ -43,14 +43,14 @@ export class ShowtimesService {
       .filter(
         (showtime) =>
           includeInactive ||
-          (showtime.status !== ShowtimeStatus.CANCELLED &&
-            showtime.status !== ShowtimeStatus.FINISHED &&
+          ((showtime.status === ShowtimeStatus.ON_SALE || showtime.status === ShowtimeStatus.SOLD_OUT) &&
             Date.parse(showtime.endsAt) > Date.now()),
       )
       .filter(
         (showtime) =>
           !query.cinemaSlug || showtime.cinemaSlug === query.cinemaSlug,
       )
+      .filter(showtime => !query.auditoriumId || showtime.auditoriumId === query.auditoriumId)
       .filter(
         (showtime) =>
           !query.city || this.cinemas.detail(showtime.cinemaSlug, true).city.toLocaleLowerCase("es-PE") === query.city.toLocaleLowerCase("es-PE"),
@@ -69,6 +69,17 @@ export class ShowtimesService {
       )
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
     return paginate(items, query);
+  }
+
+  listAdmin(query: ShowtimeQueryDto) {
+    const page = this.list(query, true);
+    return {
+      ...page,
+      data: page.data.map(showtime => ({
+        ...showtime,
+        movieTitle: this.movies.findManaged(showtime.movieSlug)?.title ?? showtime.movieSlug,
+      })),
+    };
   }
 
   movieSchedule(slug: string, query: MovieScheduleQueryDto): MovieScheduleDto {
@@ -232,6 +243,17 @@ export class ShowtimesService {
     return showtime!;
   }
   create(input: CreateShowtimeDto): ShowtimeRecord {
+    return this.repository.create(input, this.validateNew(input));
+  }
+  async schedule(input: CreateShowtimeDto): Promise<ShowtimeRecord> {
+    const movie = this.movies.findMovie(input.movieSlug);
+    if (movie?.durationMinutes) {
+      const startsAt = Date.parse(input.startsAt);
+      if (Number.isFinite(startsAt)) input = { ...input, endsAt: new Date(startsAt + movie.durationMinutes * 60_000).toISOString() };
+    }
+    return this.repository.saveScheduled(input, this.validateNew(input));
+  }
+  private validateNew(input: CreateShowtimeDto): string {
     const movie = this.movies.findMovie(input.movieSlug);
     if (!movie)
       this.error(
@@ -270,9 +292,17 @@ export class ShowtimesService {
       input.bookingOpensAt,
       input.auditoriumId,
     );
-    return this.repository.create(input, room.cinemaSlug);
+    return room.cinemaSlug;
   }
   update(id: string, input: UpdateShowtimeDto): ShowtimeRecord {
+    this.validateUpdate(id, input);
+    return this.repository.update(id, input)!;
+  }
+  async reschedule(id: string, input: UpdateShowtimeDto): Promise<ShowtimeRecord> {
+    const current = this.validateUpdate(id, input);
+    return this.repository.saveScheduled({ ...current, ...input }, current.cinemaSlug, id);
+  }
+  private validateUpdate(id: string, input: UpdateShowtimeDto): ShowtimeRecord {
     const current = this.detail(id, true);
     if (current.status !== ShowtimeStatus.SCHEDULED)
       this.error(
@@ -283,13 +313,21 @@ export class ShowtimesService {
     this.assertSchedule(
       input.startsAt ?? current.startsAt,
       input.endsAt ?? current.endsAt,
-      input.bookingOpensAt ?? current.bookingOpensAt,
+      input.bookingOpensAt === undefined ? current.bookingOpensAt : input.bookingOpensAt,
       current.auditoriumId,
       id,
     );
-    return this.repository.update(id, input)!;
+    return current;
   }
   onSale(id: string): ShowtimeRecord {
+    this.validateSale(id);
+    return this.repository.setStatus(id, ShowtimeStatus.ON_SALE)!;
+  }
+  async publish(id: string): Promise<ShowtimeRecord> {
+    this.validateSale(id);
+    return this.repository.saveStatus(id, ShowtimeStatus.ON_SALE, ShowtimeStatus.SCHEDULED);
+  }
+  private validateSale(id: string): void {
     const showtime = this.detail(id, true);
     if (showtime.status !== ShowtimeStatus.SCHEDULED)
       this.error(
@@ -303,15 +341,22 @@ export class ShowtimesService {
         "No se puede abrir venta de una función iniciada",
         HttpStatus.CONFLICT,
       );
-    if (!this.cinemas.seats(showtime.auditoriumId).length)
+    if (!this.cinemas.seats(showtime.auditoriumId).some(seat => seat.status === "AVAILABLE"))
       this.error(
         ShowtimeErrorCode.CONFLICT,
         "Configura butacas antes de habilitar la venta",
         HttpStatus.CONFLICT,
       );
-    return this.repository.setStatus(id, ShowtimeStatus.ON_SALE)!;
   }
   cancel(id: string): ShowtimeRecord {
+    this.validateCancel(id);
+    return this.repository.setStatus(id, ShowtimeStatus.CANCELLED)!;
+  }
+  async cancelScheduled(id: string): Promise<ShowtimeRecord> {
+    const current = this.validateCancel(id);
+    return this.repository.saveStatus(id, ShowtimeStatus.CANCELLED, current.status);
+  }
+  private validateCancel(id: string): ShowtimeRecord {
     const showtime = this.detail(id, true);
     if (showtime.status === ShowtimeStatus.FINISHED)
       this.error(
@@ -319,7 +364,7 @@ export class ShowtimesService {
         "Una función terminada no se cancela",
         HttpStatus.CONFLICT,
       );
-    return this.repository.setStatus(id, ShowtimeStatus.CANCELLED)!;
+    return showtime;
   }
   availability(id: string): ShowtimeAvailabilityDto {
     const showtime = this.detail(id);

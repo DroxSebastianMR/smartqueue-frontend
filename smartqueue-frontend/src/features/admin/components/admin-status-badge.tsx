@@ -3,9 +3,9 @@ import { Circle } from 'lucide-react';
 import type { MoviePublicationStatus } from '@/features/admin/types/admin-movie.types';
 
 const config: Record<MoviePublicationStatus, { label: string; className: string }> = {
-  PUBLISHED: { label: 'Publicada', className: 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300' },
-  DRAFT: { label: 'Borrador', className: 'border-amber-400/25 bg-amber-400/10 text-amber-200' },
-  ARCHIVED: { label: 'Archivada', className: 'border-rose-400/25 bg-rose-400/10 text-rose-300' },
+  PUBLISHED: { label: 'Publicada', className: 'border-emerald-400/25 bg-emerald-400/10 text-emerald-800' },
+  DRAFT: { label: 'Borrador', className: 'border-amber-400/25 bg-amber-400/10 text-amber-800' },
+  ARCHIVED: { label: 'Archivada', className: 'border-rose-400/25 bg-rose-400/10 text-rose-800' },
 };
 
 export function AdminStatusBadge({ status }: { status: MoviePublicationStatus }) {

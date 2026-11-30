@@ -46,6 +46,7 @@ export class ValidateSeatSelectionDto {
 
 export class SeatSelectionDto {
   @ApiProperty() showtimeId!: string;
+  @ApiProperty() format!: string;
   @ApiProperty({ type: [SeatMapItemDto] }) seats!: SeatMapItemDto[];
   @ApiProperty() totalCents!: number;
   @ApiProperty() currency!: string;

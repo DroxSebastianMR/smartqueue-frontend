@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, CreditCard, Minus, Plus, ShieldCheck } from 'luc
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ticketPricingService } from '@/infrastructure/api/purchase/services/ticket-pricing.service';
-import { TicketCategory, type PaymentMethodCode } from '../types/ticket-pricing.types';
+import type { TicketCategory, PaymentMethodCode } from '../types/ticket-pricing.types';
 import { formatMoney } from './booking-summary';
 
 interface Props {
@@ -21,9 +21,9 @@ export function TicketCheckout({ showtimeId, seatIds, onEdit, onQuote, onPayment
   const [method, setMethod] = useState<PaymentMethodCode | null>(null);
   const rates = useQuery({ queryKey: ['ticket-rates', showtimeId], queryFn: () => ticketPricingService.rates(showtimeId) });
   const methods = useQuery({ queryKey: ['payment-methods'], queryFn: ticketPricingService.paymentMethods, enabled: payment });
-  const totalQuantity = Object.values(quantities).reduce((sum, n) => sum + (n ?? 0), 0);
+  const totalQuantity = Object.values(quantities).reduce<number>((sum, n) => sum + (n ?? 0), 0);
   const quote = useMutation({
-    mutationFn: () => ticketPricingService.quote(showtimeId, seatIds, Object.entries(quantities).filter(([, quantity]) => quantity > 0).map(([category, quantity]) => ({ category: category as TicketCategory, quantity }))),
+    mutationFn: () => ticketPricingService.quote(showtimeId, seatIds, Object.entries(quantities).flatMap(([category, quantity]) => quantity && quantity > 0 ? [{ category, quantity }] : [])),
     onSuccess: (data) => { onQuote(data.totalCents); setPayment(true); onPayment(true); },
   });
   const estimate = rates.data?.rates.reduce((sum, rate) => sum + rate.unitPriceCents * (quantities[rate.category] ?? 0), 0) ?? 0;

@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { TicketPricingController } from './controllers/ticket-pricing.controller';
+import { AdminTicketTariffsController } from './controllers/admin-ticket-tariffs.controller';
 import { TicketPricingService } from './services/ticket-pricing.service';
 import { SeatMapController } from '@/modules/showtimes/controllers/seat-map.controller';
 import { SeatMapService } from '@/modules/showtimes/services/seat-map.service';
@@ -19,6 +20,7 @@ import { ShowtimesService } from "@/modules/showtimes/services/showtimes.service
   controllers: [
     SeatMapController,
     TicketPricingController,
+    AdminTicketTariffsController,
     ShowtimesController,
     CinemaShowtimesController,
     MovieShowtimesController,

@@ -100,6 +100,22 @@ export class MoviePlacementDto {
   @Min(0)
   @Max(999)
   priority = 0;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  startDate?: string | null;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  endDate?: string | null;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  releaseDate?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  replaceOther?: boolean;
 }
 
 export class CreateMovieVersionDto {
@@ -145,6 +161,17 @@ export class ManagedMovieDto extends MovieResponseDto {
   publicationStatus!: MoviePublicationStatus;
   @ApiProperty({ enum: MovieCatalogSection, isArray: true })
   sections!: MovieCatalogSection[];
+
+  @ApiProperty({ type: "array", items: {
+    type: "object",
+    properties: {
+      section: { type: "string", enum: Object.values(MovieCatalogSection) },
+      priority: { type: "integer" },
+      startsAt: { type: "string", format: "date-time", nullable: true },
+      endsAt: { type: "string", format: "date-time", nullable: true },
+    },
+  } })
+  placements!: { section: MovieCatalogSection; priority: number; startsAt?: string | null; endsAt?: string | null }[];
 }
 
 export class MovieAssetDto extends CreateMovieAssetDto {
@@ -184,6 +211,18 @@ export class MovieRankingDto {
 }
 
 export class AdminMovieQueryDto extends ListQueryDto {
+  @IsOptional()
+  @Matches(/^true$/)
+  presale?: "true";
+  @IsOptional()
+  @IsEnum(MovieProjectionFormat)
+  format?: MovieProjectionFormat;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  ageRating?: string;
+
   @ApiPropertyOptional({ enum: MoviePublicationStatus })
   @IsOptional()
   @IsEnum(MoviePublicationStatus)

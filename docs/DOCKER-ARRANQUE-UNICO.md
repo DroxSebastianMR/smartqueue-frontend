@@ -24,6 +24,22 @@ Abrir:
 La cuenta local de monitoreo es `admin@cinetrux.test` con contraseña
 `CinetruxAdmin2026!`.
 
+## Desarrollo con recarga automática
+
+Con Docker Desktop abierto y las dependencias de Node instaladas en ambos
+proyectos, ejecutar desde la raíz:
+
+```powershell
+node scripts/docker-local-dev.mjs
+```
+
+El comando mantiene PostgreSQL, Redis y ML en Docker, aplica migraciones a la
+base local y ejecuta Vite en el puerto 5175 y NestJS en el 3001 desde los archivos
+del equipo. Vite actualiza el navegador al guardar y NestJS se recompila cuando
+cambia su carpeta `src`. Los cambios del esquema de Prisma se aplican al volver
+a iniciar el comando. El script usa los datos del volumen local ya inicializado
+por el arranque completo.
+
 ## Operación
 
 ```powershell

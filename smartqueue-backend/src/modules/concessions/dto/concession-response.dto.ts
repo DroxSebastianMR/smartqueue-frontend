@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { ConcessionCategory } from "@prisma/client";
 import { PageMetaDto } from "@/modules/catalog/dto/list-query.dto";
 
 export class ConcessionProductResponseDto {
@@ -7,7 +6,7 @@ export class ConcessionProductResponseDto {
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
   @ApiPropertyOptional({ nullable: true }) description!: string | null;
-  @ApiProperty({ enum: ConcessionCategory }) category!: ConcessionCategory;
+  @ApiProperty({ example: "CANDY" }) category!: string;
   @ApiPropertyOptional({ nullable: true }) imageUrl!: string | null;
   @ApiProperty({ example: 2990, description: "Monto en céntimos" }) priceCents!: number;
   @ApiProperty({ example: "PEN" }) currency!: string;

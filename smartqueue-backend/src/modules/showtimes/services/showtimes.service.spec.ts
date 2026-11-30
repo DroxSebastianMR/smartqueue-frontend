@@ -58,6 +58,30 @@ describe("gestión de cartelera, salas y funciones", () => {
     ).toBe(false);
   });
 
+  it("limita la cartelera pública al rango de Lima y puede mover un título de sección", async () => {
+    const { movies, management } = setup();
+    const slug = "avengers-doomsday";
+    const now = jest.spyOn(Date, "now").mockReturnValue(Date.parse("2027-01-09T04:59:59Z"));
+    try {
+      await management.place(slug, MovieCatalogSection.NOW_PLAYING, {
+        priority: 2, startDate: "2027-01-09", endDate: "2027-01-09",
+        releaseDate: "2027-01-09", replaceOther: true,
+      });
+      expect(management.detail(slug)).toMatchObject({
+        releaseDate: "2027-01-09",
+        sections: [MovieCatalogSection.NOW_PLAYING],
+        placements: [{ startsAt: "2027-01-09T05:00:00.000Z", endsAt: "2027-01-10T05:00:00.000Z" }],
+      });
+      expect(movies.listNowPlaying().some(movie => movie.slug === slug)).toBe(false);
+      now.mockReturnValue(Date.parse("2027-01-09T05:00:00Z"));
+      expect(movies.listNowPlaying().some(movie => movie.slug === slug)).toBe(true);
+      now.mockReturnValue(Date.parse("2027-01-10T05:00:00Z"));
+      expect(movies.listNowPlaying().some(movie => movie.slug === slug)).toBe(false);
+      await expect(management.place(slug, MovieCatalogSection.NOW_PLAYING, { priority: 0, endDate: "2027-01-08" }))
+        .rejects.toThrow("La fecha final");
+    } finally { now.mockRestore(); }
+  });
+
   it("impide solapar funciones y modificar butacas con funciones futuras", async () => {
     const { cinemas, management, showtimes } = setup();
     const room = cinemas.createAuditorium("cinetrux-centro", {
@@ -139,7 +163,7 @@ describe("gestión de cartelera, salas y funciones", () => {
       cinemas.nearby({ latitude: -12.1, longitude: -77.0, page: 1, limit: 10 })
         .data,
     ).toEqual([]);
-    const near = cinemas.create({
+    const near = await cinemas.create({
       slug: "cine-cercano",
       name: "Cine cercano",
       city: "Lima",
@@ -148,7 +172,7 @@ describe("gestión de cartelera, salas y funciones", () => {
       latitude: -12.1,
       longitude: -77.0,
     });
-    const far = cinemas.create({
+    const far = await cinemas.create({
       slug: "cine-lejano",
       name: "Cine lejano",
       city: "Lima",

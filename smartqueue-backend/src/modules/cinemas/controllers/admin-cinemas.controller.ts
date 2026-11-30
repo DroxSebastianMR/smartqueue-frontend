@@ -85,7 +85,7 @@ export class AdminCinemasController {
   @Post()
   @ApiOperation({ summary: "Registrar cine" })
   @ApiCreatedResponse({ type: CinemaResponseDto })
-  create(@Body() input: CreateCinemaDto): CinemaRecord {
+  create(@Body() input: CreateCinemaDto): Promise<CinemaRecord> {
     return this.cinemas.create(input);
   }
 
@@ -159,8 +159,14 @@ export class AdminAuditoriumsController {
   update(
     @Param("id") id: string,
     @Body() input: UpdateAuditoriumDto,
-  ): AuditoriumRecord {
+  ): Promise<AuditoriumRecord> {
     return this.cinemas.updateAuditorium(id, input);
+  }
+
+  @Get(":id/seats")
+  @ApiOkResponse({ type: SeatResponseDto, isArray: true })
+  seats(@Param("id") id: string): SeatRecord[] {
+    return this.cinemas.seats(id);
   }
 
   @Delete(":id")
