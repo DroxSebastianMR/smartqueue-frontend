@@ -6,7 +6,7 @@ export function useMonitoringDashboard(runId?: string) {
   return useQuery({
     queryKey: ["monitoring", "dashboard", runId],
     queryFn: () => monitoringService.dashboard(runId),
-    refetchInterval: 5_000,
+    refetchInterval: query => query.state.data?.liveProgress && query.state.data.run?.status === 'RUNNING' ? 1_000 : 5_000,
   });
 }
 

@@ -24,7 +24,8 @@ export type SystemSnapshot = {
 
 export const monitoringService = {
   system: () => apiGet<SystemSnapshot>('/admin/system-monitor'),
-  startLive: (count: number) => apiPost<{ id: string; count: number; durationSeconds: number }>('/experiments/live-demo', { count }),
+  startLive: (input: { count: number; profile: 'NORMAL' | 'PRESSURE' }) =>
+    apiPost<{ id: string; count: number; durationSeconds: number }>('/experiments/live-demo', input),
   dashboard: (runId?: string): Promise<MonitoringDashboard> =>
     apiGet(
       API_ENDPOINTS.METRICS.DASHBOARD +

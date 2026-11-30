@@ -26,7 +26,7 @@ export class LoginService {
         "Demasiados intentos. Espera un minuto.",
         HttpStatus.TOO_MANY_REQUESTS,
       );
-    const account = this.repository.findByEmail(normalized);
+    const account = await this.repository.findByEmail(normalized);
     if (
       !account ||
       !this.passwords.verify(password, account.passwordHash) ||

@@ -15,7 +15,7 @@ El resumen general utiliza PostgreSQL para consultar la operación del cine. Las
 | Dulcería | Alta y edición persistentes de productos y categorías. Los productos visibles y sus categorías se reflejan en el menú público. | Disponibilidad por sede e inventario. |
 | Reservas y ventas | Indicadores y disponibilidad por función calculados desde PostgreSQL. | Conectar el flujo público simulado con órdenes y entradas persistentes. |
 | Reportes | Resumen de ventas, entradas, aforo y ocupación por sede con exportación CSV por función. | — |
-| Auth y auditoría | Los endpoints existentes usan guardas y permisos. El repositorio de autenticación usa memoria. | Identidades persistentes, roles por sede, controles de sesión y auditoría administrativa. |
+| Auth y auditoría | Cuentas, sesiones y recuperación local en PostgreSQL. El navegador renueva la sesión y reintenta la consulta cuando vence el token de acceso. | Roles por sede y auditoría administrativa. |
 | SmartQueue ML | Existen vistas de monitoreo, saturación, analítica, decisiones y experimentos. NestJS controla la admisión y Flask realiza la inferencia. | Revisar la ubicación de los selectores de corridas dentro del área de tecnología. |
 
 ## Indicadores

@@ -97,7 +97,7 @@ export class AuthController {
       path: "/api/v1/auth/register",
     },
   )
-  register(@Body() dto: RegisterDto): LoginResponseDto {
+  register(@Body() dto: RegisterDto): Promise<LoginResponseDto> {
     return this.auth.register(dto.email, dto.password);
   }
 
@@ -122,7 +122,7 @@ export class AuthController {
       path: "/api/v1/auth/refresh",
     },
   )
-  refresh(@Body() dto: RefreshDto): LoginResponseDto {
+  refresh(@Body() dto: RefreshDto): Promise<LoginResponseDto> {
     return this.auth.refresh(dto.refreshToken);
   }
 
@@ -168,8 +168,8 @@ export class AuthController {
     message: "Token inválido",
     path: "/api/v1/auth/logout",
   })
-  logout(@Req() request: AuthenticatedRequest): MessageDto {
-    this.auth.logout(request.user.id, request.sessionId);
+  async logout(@Req() request: AuthenticatedRequest): Promise<MessageDto> {
+    await this.auth.logout(request.user.id, request.sessionId);
     return { message: "Sesión cerrada" };
   }
 
@@ -185,8 +185,8 @@ export class AuthController {
     message: "Token inválido",
     path: "/api/v1/auth/logout-all",
   })
-  logoutAll(@Req() request: AuthenticatedRequest): MessageDto {
-    this.auth.logoutAll(request.user.id);
+  async logoutAll(@Req() request: AuthenticatedRequest): Promise<MessageDto> {
+    await this.auth.logoutAll(request.user.id);
     return { message: "Todas las sesiones fueron cerradas" };
   }
 
@@ -201,7 +201,7 @@ export class AuthController {
     message: "Token inválido",
     path: "/api/v1/auth/sessions",
   })
-  sessions(@Req() request: AuthenticatedRequest): SessionDto[] {
+  sessions(@Req() request: AuthenticatedRequest): Promise<SessionDto[]> {
     return this.auth.listSessions(request.user.id);
   }
 
@@ -229,11 +229,11 @@ export class AuthController {
       path: "/api/v1/auth/sessions/:id",
     },
   )
-  revokeSession(
+  async revokeSession(
     @Req() request: AuthenticatedRequest,
     @Param("id") id: string,
-  ): MessageDto {
-    this.auth.revokeSession(request.user.id, id);
+  ): Promise<MessageDto> {
+    await this.auth.revokeSession(request.user.id, id);
     return { message: "Sesión revocada" };
   }
 
@@ -257,11 +257,11 @@ export class AuthController {
       path: "/api/v1/auth/password/change",
     },
   )
-  changePassword(
+  async changePassword(
     @Req() request: AuthenticatedRequest,
     @Body() dto: ChangePasswordDto,
-  ): MessageDto {
-    this.auth.changePassword(
+  ): Promise<MessageDto> {
+    await this.auth.changePassword(
       request.user.id,
       dto.currentPassword,
       dto.newPassword,
@@ -283,7 +283,7 @@ export class AuthController {
     message: "Correo inválido",
     path: "/api/v1/auth/password/forgot",
   })
-  forgotPassword(@Body() dto: ForgotPasswordDto): ForgotPasswordResponseDto {
+  forgotPassword(@Body() dto: ForgotPasswordDto): Promise<ForgotPasswordResponseDto> {
     return this.auth.forgotPassword(dto.email);
   }
 
@@ -297,8 +297,8 @@ export class AuthController {
     message: "Token inválido o vencido",
     path: "/api/v1/auth/password/reset",
   })
-  resetPassword(@Body() dto: ResetPasswordDto): MessageDto {
-    this.auth.resetPassword(dto.token, dto.newPassword);
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<MessageDto> {
+    await this.auth.resetPassword(dto.token, dto.newPassword);
     return { message: "Contraseña restablecida" };
   }
 }

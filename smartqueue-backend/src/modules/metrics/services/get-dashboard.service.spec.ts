@@ -71,7 +71,7 @@ describe("GetDashboardService", () => {
       predictionLog: { findFirst: jest.fn().mockResolvedValue(latest) },
       metricWindow: { findMany: jest.fn().mockResolvedValue(history) },
     };
-    const cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn() };
+    const cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) };
     const dashboard = new GetDashboardService(prisma as never, cache as never);
     const response = await dashboard.execute("run-1");
     const decisions = response.history as Array<{

@@ -4,7 +4,7 @@ import { AuthContext } from '@/app/providers/auth/auth-context';
 import { authService } from '@/features/auth/services/auth.service';
 import type { LoginValues } from '@/features/auth/schemas/login.schema';
 import type { LoginResponse } from '@/features/auth/types/auth.types';
-import { authStorage } from '@/features/auth/utils/auth.storage';
+import { authSessionEvent, authStorage, isAuthStorageEvent } from '@/features/auth/utils/auth.storage';
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<LoginResponse | null>(() => authStorage.getSession());
@@ -13,22 +13,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!session) return undefined;
     let active = true;
-    authService.me().then(() => {
+    void authService.me().catch(() => undefined).finally(() => {
       if (active) setIsLoading(false);
-    }).catch(() => {
-      if (active) {
-        authStorage.clear();
-        setSession(null);
-        setIsLoading(false);
-      }
     });
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    const expire = () => { setSession(null); setIsLoading(false); };
-    window.addEventListener('smartqueue:auth-expired', expire);
-    return () => window.removeEventListener('smartqueue:auth-expired', expire);
+    const sync = () => setSession(authStorage.getSession());
+    const syncTab = (event: StorageEvent) => { if (isAuthStorageEvent(event)) sync(); };
+    window.addEventListener(authSessionEvent, sync);
+    window.addEventListener('storage', syncTab);
+    return () => {
+      window.removeEventListener(authSessionEvent, sync);
+      window.removeEventListener('storage', syncTab);
+    };
   }, []);
 
   const value = useMemo(() => ({
@@ -40,7 +39,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       authStorage.set(next);
       setSession(next);
     },
-    logout: () => { authStorage.clear(); setSession(null); },
+    logout: () => {
+      const token = authStorage.getAccessToken();
+      if (token) void authService.logout(token).catch(() => undefined);
+      authStorage.clear();
+      setSession(null);
+    },
   }), [session, isLoading]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

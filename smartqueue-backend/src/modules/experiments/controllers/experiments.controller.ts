@@ -49,7 +49,7 @@ export class ExperimentsController {
   @Permissions(Permission.QUEUE_CONTROL)
   @ApiOperation({ summary: "Ejecutar una demostración predictiva aislada" })
   startLive(@Body() dto: StartLiveExperimentDto) {
-    return this.liveExperiment.start(dto.count);
+    return this.liveExperiment.start(dto.count, dto.profile);
   }
 
   @Post(":id/demo-users")

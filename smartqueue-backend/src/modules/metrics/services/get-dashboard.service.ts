@@ -3,6 +3,7 @@ import { QueueStatus } from "@prisma/client";
 
 import { CacheStoreService } from "@/common/cache/cache-store.service";
 import { PrismaService } from "@/common/prisma/prisma.service";
+import { liveDemoGenerator } from "@/modules/experiments/live-demo-profile";
 import {
   METRICS_DASHBOARD_CACHE_KEY,
   METRICS_DASHBOARD_CACHE_TTL_SECONDS,
@@ -19,7 +20,7 @@ export class GetDashboardService {
     const key = runId
       ? `${METRICS_DASHBOARD_CACHE_KEY}:${runId}`
       : METRICS_DASHBOARD_CACHE_KEY;
-    const cached = await this.cache.get(key);
+    const cached = await this.cache.get(key).catch(() => null);
     if (cached) return JSON.parse(cached);
     const run = await this.prisma.experimentRun.findFirst({
       where: runId ? { id: runId } : {},
@@ -37,7 +38,8 @@ export class GetDashboardService {
           : "Todavía no existen corridas experimentales.",
       };
     }
-    const [waiting, activeBuyers, completed, latest, history, comparableRuns] =
+    const liveDemo = run.generatorVersion === liveDemoGenerator;
+    const [waiting, activeBuyers, completed, latest, history, comparableRuns, demoCounts] =
       await Promise.all([
         this.prisma.queueEntry.count({
           where: { eventId: run.eventId, status: QueueStatus.WAITING },
@@ -77,7 +79,28 @@ export class GetDashboardService {
           orderBy: { finishedAt: "desc" },
           take: 30,
         }),
+        liveDemo ? this.prisma.queueEntry.groupBy({
+          by: ["status"], where: { eventId: run.eventId }, _count: { _all: true },
+        }) : Promise.resolve(null),
       ]);
+    const progress = new Map(demoCounts?.map(item => [item.status, item._count._all]));
+    const profile = run.arrivalProfile && typeof run.arrivalProfile === "object" && !Array.isArray(run.arrivalProfile)
+      ? run.arrivalProfile : null;
+    const liveProgress = demoCounts && {
+      total: typeof profile?.participants === "number" ? profile.participants : 0,
+      injected: demoCounts.reduce((total, item) => total + item._count._all, 0),
+      waiting: progress.get("WAITING") ?? 0,
+      active: (progress.get("ADMITTED") ?? 0) + (progress.get("RESERVED") ?? 0),
+      completed: progress.get("COMPLETED") ?? 0,
+      ended: (progress.get("EXPIRED") ?? 0) + (progress.get("CANCELLED") ?? 0),
+      limit: run.currentLimit,
+      initialLimit: run.fixedLimit,
+      minLimit: run.minLimit,
+      maxLimit: run.maxLimit,
+      highThreshold: run.highThreshold,
+      profile: profile?.profile === "PRESSURE" ? "PRESSURE" : "NORMAL",
+      recovering: run.status === "RUNNING" && (typeof profile?.leaseUntil !== "string" || Date.parse(profile.leaseUntil) <= Date.now()),
+    };
     const response = {
       run: {
         id: run.id,
@@ -88,6 +111,7 @@ export class GetDashboardService {
         startedAt: run.startedAt,
         status: run.status,
       },
+      ...(liveProgress && { liveProgress }),
       kpis: latest
         ? {
             waiting:
@@ -134,8 +158,8 @@ export class GetDashboardService {
     await this.cache.set(
       key,
       JSON.stringify(response),
-      METRICS_DASHBOARD_CACHE_TTL_SECONDS,
-    );
+      liveDemo && run.status === "RUNNING" ? 1 : METRICS_DASHBOARD_CACHE_TTL_SECONDS,
+    ).catch(() => undefined);
     return response;
   }
 

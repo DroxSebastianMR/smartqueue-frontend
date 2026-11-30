@@ -47,11 +47,14 @@ export interface MetricWindowPoint {
   windowEnd: string;
   arrivalRate: number;
   activeBuyers: number;
+  queueLength: number;
   admissionLimit: number;
   latencyP50Ms: number;
   latencyP95Ms: number;
   latencyP99Ms: number;
   errorRate: number;
+  criticalRequestCount: number;
+  technicalErrorCount: number;
   completionRate: number;
   evaluable: boolean;
   prediction: Omit<MonitoringPrediction, "windowEnd" | "evaluable"> | null;
@@ -72,6 +75,12 @@ export interface MonitoringDashboard {
   history: MetricWindowPoint[];
   comparison: ModeComparison[];
   message: string | null;
+  liveProgress?: {
+    total: number; injected: number; waiting: number; active: number; completed: number; ended: number;
+    limit: number; initialLimit: number; minLimit: number; maxLimit: number; highThreshold: number;
+    profile: 'NORMAL' | 'PRESSURE';
+    recovering?: boolean;
+  };
 }
 
 export interface DemoUsersRequest {

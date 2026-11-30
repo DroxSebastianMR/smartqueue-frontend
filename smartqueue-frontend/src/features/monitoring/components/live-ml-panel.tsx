@@ -28,13 +28,22 @@ export function LiveMlPanel() {
   const monitor = useMonitoringPage(view);
   const client = useQueryClient();
   const [count, setCount] = useState('1000');
+  const [profile, setProfile] = useState<'NORMAL' | 'PRESSURE'>('PRESSURE');
   const run = monitor.run;
-  const running = monitor.runs.some(item => item.generatorVersion === 'admin-live-demo-v1' && item.status === 'RUNNING' &&
-    Date.now() - new Date(item.startedAt).getTime() < 120_000);
-  const simulated = run?.generatorVersion === 'admin-live-demo-v1';
+  const progress = monitor.dashboard?.liveProgress;
+  const running = monitor.runs.some(item => item.generatorVersion === 'admin-live-demo-v2' && item.status === 'RUNNING');
+  const simulated = run?.generatorVersion.startsWith('admin-live-demo-');
   const history = monitor.history;
   const prediction = monitor.prediction;
   const kpis = monitor.dashboard?.kpis;
+  const risks = history.flatMap(point => point.prediction?.riskScore != null && !point.prediction.fallbackUsed ? [point.prediction.riskScore * 100] : []);
+  const peakRisk = risks.length ? Math.max(...risks) : null;
+  const measuredErrors = history.filter(point => point.criticalRequestCount > 0);
+  const lastError = measuredErrors.at(-1);
+  const peakError = measuredErrors.length ? Math.max(...measuredErrors.map(point => point.errorRate)) * 100 : null;
+  const lastCut = history.findLast(point => point.prediction && point.prediction.appliedLimit < point.prediction.previousLimit);
+  const cut = lastCut?.prediction;
+  const finished = progress?.total ? progress.completed / progress.total * 100 : 0;
   const start = useMutation({
     mutationFn: monitoringService.startLive,
     onSuccess: async result => {
@@ -45,7 +54,7 @@ export function LiveMlPanel() {
 
   function launch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    start.mutate(Number(count));
+    start.mutate({ count: Number(count), profile });
   }
 
   function chooseDetail(next: string) {
@@ -61,14 +70,22 @@ export function LiveMlPanel() {
     <section className={`${adminStyles.panel} grid gap-4 p-4 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-end`}>
       <div>
         <h2 className="font-semibold text-slate-900">Prueba predictiva de SmartQueue ML</h2>
-        <p className="mt-1 max-w-prose text-sm text-slate-600">Genera entre 5 y 1.000 participantes en una cola de laboratorio. El modelo estima el riesgo en cinco ventanas de 10 segundos.</p>
-        {(running || start.isPending) && <p role="status" className="mt-2 font-medium text-blue-700">Simulación en curso. Las ventanas se grafican a medida que se completan.</p>}
+        <p className="mt-1 max-w-prose text-sm text-slate-600">Los participantes entran juntos y avanzan por turnos. El escenario de presión añade demoras y fallos simulados al checkout para mostrar cómo responde el límite.</p>
+        {(running || start.isPending) && <p role="status" className="mt-2 font-medium text-blue-700">
+          {progress?.recovering ? 'Recuperando la corrida desde el último avance guardado.' : 'Simulación en curso. Las ventanas se grafican a medida que se completan.'}
+        </p>}
         {start.isError && <p role="alert" className="mt-2 text-sm text-rose-800">{start.error.message}</p>}
       </div>
       <form onSubmit={launch} className="flex flex-wrap items-end gap-3">
         <label className="w-36 text-sm font-medium text-slate-800">Usuarios simulados
           <input className={adminStyles.field} type="number" min={5} max={1000} step={1} required value={count}
             onChange={event => setCount(event.target.value)} />
+        </label>
+        <label className="min-w-44 text-sm font-medium text-slate-800">Escenario
+          <select className={adminStyles.field} value={profile} onChange={event => setProfile(event.target.value === 'NORMAL' ? 'NORMAL' : 'PRESSURE')}>
+            <option value="PRESSURE">Pico con fallos</option>
+            <option value="NORMAL">Operación normal</option>
+          </select>
         </label>
         <button type="submit" disabled={start.isPending || running} className={`${adminStyles.actionButton} min-h-11 disabled:opacity-60`}>
           <Play size={16} /> {start.isPending ? 'Iniciando…' : 'Iniciar prueba'}
@@ -80,39 +97,58 @@ export function LiveMlPanel() {
         <select className={adminStyles.field} value={monitor.selectedRunId ?? ''} onChange={event => monitor.selectRun(event.target.value)}>
           <option value="">Última corrida</option>
           {monitor.runs.map(item => <option key={item.id} value={item.id}>
-            {item.generatorVersion === 'admin-live-demo-v1' ? 'Laboratorio web' : 'Experimento'} · {item.controlMode} · {new Date(item.startedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' })}
+            {item.generatorVersion.startsWith('admin-live-demo-') ? 'Laboratorio web' : 'Experimento'} · {item.controlMode} · {new Date(item.startedAt).toLocaleString('es-PE', { timeZone: 'America/Lima' })}
           </option>)}
         </select>
       </label>
       {run && <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800" role="status">
-        {monitor.status?.label}{simulated ? ` · ${history.length} de 5 ventanas` : ''}
+        {monitor.status?.label}{simulated ? ` · ${history.length} ventanas medidas` : ''}
       </p>}
     </section>
-    {monitor.isError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">No se pudo cargar la corrida. Comprueba la sesión y el estado de los servicios.</p>}
+    {monitor.isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      <p>{progress ? 'No llegan datos nuevos. Se muestra el último avance recibido.' : 'No se pudo consultar la corrida.'} El panel seguirá intentando conectar.</p>
+      <button type="button" onClick={() => void monitor.refresh()} className="font-semibold underline">Reintentar ahora</button>
+    </div>}
     {!monitor.isError && (monitor.isLoading || !kpis) && <p role="status" className={`${adminStyles.panel} p-4 text-sm text-slate-600`}>
       {monitor.isLoading ? 'Cargando telemetría…' : monitor.message ?? 'Esperando la primera ventana de la corrida.'}
     </p>}
-    {kpis && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {progress && <section className={`${adminStyles.panel} space-y-4 p-4 sm:p-6`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="font-semibold text-slate-900">Cola en vivo</h2>
+          <p className="mt-1 text-sm text-slate-600">{progress.injected} inyectados de {progress.total}
+            {monitor.updatedAt > 0 && ` · Última lectura ${telemetryTime.format(new Date(monitor.updatedAt))}`}</p></div>
+        <strong className="text-xl tabular-nums text-blue-700">{monitorPercent(finished)} completado</strong>
+      </div>
+      <progress aria-label="Compras simuladas completadas" max={progress.total || 1} value={progress.completed} className="h-3 w-full accent-blue-600" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <AdminStatCard label="En espera" value={progress.waiting} detail={progress.ended ? `${progress.ended} finalizaron sin compra` : 'Pendientes de admitir por FIFO'} icon={<UsersRound />} />
+        <AdminStatCard label="Admitidos ahora" value={`${progress.active} / ${progress.limit}`} detail="Participantes activos / cupo vigente" icon={<Activity />} />
+        <AdminStatCard label="Compras completadas" value={progress.completed} detail="Participantes que ya salieron del checkout" icon={<ScanLine />} tone="green" />
+      </div>
+    </section>}
+    {(kpis || progress) && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <AdminStatCard label="Riesgo de saturación" value={monitorPercent(prediction?.riskScore == null ? null : prediction.riskScore * 100)}
-        detail={prediction?.fallbackUsed ? `Modo reactivo · ${monitor.fallback}` : prediction?.horizonSeconds ? `Horizonte de ${prediction.horizonSeconds} s · ${prediction.modelVersion}` : 'Esperando una predicción'} icon={<Gauge />} tone="amber" />
-      <AdminStatCard label="Ocupación de cupos" value={monitorPercent(kpis.currentLimit > 0 ? kpis.activeBuyers / kpis.currentLimit * 100 : null)}
-        detail={`${kpis.activeBuyers} participantes activos · ${kpis.currentLimit} cupos`} icon={<Activity />} />
-      <AdminStatCard label="Participantes en cola" value={kpis.waiting} detail="Esperando admisión" icon={<UsersRound />} />
-      <AdminStatCard label={simulated ? 'Compras simuladas' : 'Compras completadas'} value={kpis.completed}
-        detail={prediction?.responseMs == null ? 'Inferencia pendiente' : `Respuesta de inferencia: ${prediction.responseMs} ms`} icon={<ScanLine />} tone="green" />
+        detail={prediction?.fallbackUsed ? `Sin predicción en esta ventana · pico ${monitorPercent(peakRisk)}` : progress ? `Pico ${monitorPercent(peakRisk)} · umbral ML ${monitorPercent(progress.highThreshold * 100)}` : 'Horizonte predictivo de 30 s'} icon={<Gauge />} tone="amber" />
+      <AdminStatCard label="Errores técnicos del checkout" value={monitorPercent(lastError && lastError.errorRate * 100)}
+        detail={lastError ? `${lastError.technicalErrorCount} de ${lastError.criticalRequestCount} solicitudes · pico ${monitorPercent(peakError)}` : 'Esperando solicitudes medidas'} icon={<ScanLine />} tone="amber" />
+      <AdminStatCard label="Ocupación de cupos" value={monitorPercent(progress && progress.limit > 0 ? progress.active / progress.limit * 100 : kpis && kpis.currentLimit > 0 ? kpis.activeBuyers / kpis.currentLimit * 100 : null)}
+        detail={progress ? `Límite inicial ${progress.initialLimit} · rango ${progress.minLimit}–${progress.maxLimit}` : `${kpis?.currentLimit ?? 0} cupos`} icon={<Activity />} />
+      <AdminStatCard label="Último recorte de admisión" value={monitorPercent(cut ? (cut.previousLimit - cut.appliedLimit) / cut.previousLimit * 100 : history.length ? 0 : null)}
+        detail={cut ? `De ${cut.previousLimit} a ${cut.appliedLimit} cupos · p95 ${lastCut.latencyP95Ms.toFixed(0)} ms` : 'Esperando una decisión de reducción'} icon={<UsersRound />} tone="slate" />
     </div>}
     <LivePercentageChart title="Predicción y saturación por ventana"
-      description="El riesgo predicho y la ocupación observada tienen la misma escala. Una ventana sin inferencia válida deja un espacio en la serie de predicción."
+      description="El riesgo del modelo, la ocupación y los errores observados se actualizan al cerrar cada ventana de 10 segundos."
       times={history.map(point => point.windowEnd)}
       series={[
         { label: 'Riesgo predicho', color: '#7c3aed', values: history.map(point => point.prediction?.riskScore == null || point.prediction.fallbackUsed ? null : point.prediction.riskScore * 100) },
         { label: 'Cupos ocupados al cierre', color: '#0f766e', dashed: true, values: history.map(point => point.admissionLimit > 0 ? point.activeBuyers / point.admissionLimit * 100 : null) },
+        { label: 'Errores del checkout', color: '#b45309', dashed: true, values: history.map(point => point.criticalRequestCount > 0 ? point.errorRate * 100 : null) },
       ]} />
     {history.length > 0 && <section className={`${adminStyles.panel} p-4 sm:p-6`}>
       <h2 className="font-semibold text-slate-900">Ventanas recientes</h2>
       <ul className="mt-3 divide-y divide-slate-100 text-sm text-slate-700">
         {history.slice(-5).reverse().map(point => <li key={point.id} className="flex flex-wrap justify-between gap-2 py-2">
-          <span>{telemetryTime.format(new Date(point.windowEnd))} · {point.arrivalRate.toFixed(1)} llegadas/s</span>
+          <span>{telemetryTime.format(new Date(point.windowEnd))} · {point.queueLength} en espera · cupo {point.prediction ? `${point.prediction.previousLimit} → ${point.prediction.appliedLimit}` : point.admissionLimit}</span>
           <span>{point.prediction?.riskScore == null || point.prediction.fallbackUsed ? 'Sin predicción válida' : monitorPercent(point.prediction.riskScore * 100)}</span>
         </li>)}
       </ul>

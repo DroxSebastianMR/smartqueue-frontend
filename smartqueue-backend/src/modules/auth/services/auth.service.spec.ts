@@ -1,4 +1,6 @@
 import { ConfigService } from "@nestjs/config";
+import { randomUUID } from "node:crypto";
+import { PrismaService } from "@/common/prisma/prisma.service";
 import { AppException } from "@/common/exceptions/app.exception";
 
 import { AuthService } from "@/modules/auth/services/auth.service";
@@ -13,13 +15,27 @@ import { TokenService } from "@/modules/auth/services/token.service";
 import { AuthRepository } from "@/modules/auth/repositories/auth.repository";
 import { UserRole } from "@/modules/auth/enums/user-role.enum";
 
+const prefix = `auth-test-${randomUUID()}`;
+const customerEmail = `${prefix}-demo@cinetrux.test`;
+const adminEmail = `${prefix}-admin@cinetrux.test`;
 const config = {
-  get: (key: string) => (key === "NODE_ENV" ? "test" : undefined),
+  get(key: string, fallback?: string) {
+    if (key === "NODE_ENV") return "test";
+    if (key === "AUTH_DEMO_EMAIL") return customerEmail;
+    if (key === "AUTH_ADMIN_EMAIL") return adminEmail;
+    return fallback;
+  },
 } as ConfigService;
 
 describe("AuthService", () => {
   const passwords = new PasswordService();
-  const repository = new AuthRepository(config, passwords);
+  const db = new PrismaService();
+  const repository = new AuthRepository(config, passwords, db);
+  beforeAll(() => repository.onModuleInit());
+  afterAll(async () => {
+    await db.user.deleteMany({ where: { email: { startsWith: prefix } } });
+    await db.$disconnect();
+  });
   const sessions = new AuthSessionService(repository, new TokenService(config));
   const cacheConfig: CacheConfig = {
     driver: "memory",
@@ -33,74 +49,72 @@ describe("AuthService", () => {
     new LoginService(repository, passwords, sessions, cache),
     new RegistrationService(repository, passwords, sessions),
     sessions,
-    new PasswordRecoveryService(repository, passwords),
+    new PasswordRecoveryService(repository, passwords, config),
   );
 
   it("emite y verifica la sesión del cliente", async () => {
     const session = await service.login(
-      "demo@cinetrux.test",
+      customerEmail,
       "CinetruxDemo2026!",
     );
     expect(session.user.role).toBe(UserRole.CUSTOMER);
-    expect(service.verify(session.accessToken)).toEqual(session.user);
+    await expect(service.verify(session.accessToken)).resolves.toEqual(session.user);
   });
 
   it("emite y verifica la sesión del administrador", async () => {
     const session = await service.login(
-      "admin@cinetrux.test",
+      adminEmail,
       "CinetruxAdmin2026!",
     );
     expect(session.user.role).toBe(UserRole.ADMIN);
-    expect(service.verify(session.accessToken)).toEqual(session.user);
+    await expect(service.verify(session.accessToken)).resolves.toEqual(session.user);
   });
 
   it("rechaza credenciales y tokens inválidos", async () => {
     await expect(
-      service.login("demo@cinetrux.test", "incorrecta"),
+      service.login(customerEmail, "incorrecta"),
     ).rejects.toThrow(AppException);
-    expect(() => service.verify("token-invalido")).toThrow(AppException);
+    await expect(service.verify("token-invalido")).rejects.toThrow(AppException);
   });
 
   it("rota el refresh token e invalida el anterior", async () => {
     const first = await service.login(
-      "demo@cinetrux.test",
+      customerEmail,
       "CinetruxDemo2026!",
     );
-    const second = service.refresh(first.refreshToken);
-    expect(() => service.refresh(first.refreshToken)).toThrow(AppException);
-    expect(() => service.verify(first.accessToken)).toThrow(AppException);
-    expect(service.verify(second.accessToken).id).toBe(first.user.id);
+    const second = await service.refresh(first.refreshToken);
+    await expect(service.refresh(first.refreshToken)).rejects.toThrow(AppException);
+    await expect(service.verify(first.accessToken)).rejects.toThrow(AppException);
+    await expect(service.verify(second.accessToken)).resolves.toMatchObject({ id: first.user.id });
   });
 
   it("registra clientes y revoca las sesiones al cambiar contraseña", async () => {
-    const session = service.register(
-      "nuevo@cinetrux.test",
+    const session = await service.register(
+      `${prefix}-nuevo@cinetrux.test`,
       "PasswordSeguro123!",
     );
     expect(session.user.role).toBe(UserRole.CUSTOMER);
-    service.changePassword(
+    await service.changePassword(
       session.user.id,
       "PasswordSeguro123!",
       "PasswordNuevo123!",
     );
-    expect(() => service.verify(session.accessToken)).toThrow(AppException);
+    await expect(service.verify(session.accessToken)).rejects.toThrow(AppException);
     expect(
-      (await service.login("nuevo@cinetrux.test", "PasswordNuevo123!")).user.id,
+      (await service.login(`${prefix}-nuevo@cinetrux.test`, "PasswordNuevo123!")).user.id,
     ).toBe(session.user.id);
   });
 
   it("consume el token de recuperación una sola vez", async () => {
-    const session = service.register(
-      "recuperar@cinetrux.test",
+    const session = await service.register(
+      `${prefix}-recuperar@cinetrux.test`,
       "PasswordSeguro123!",
     );
-    const reset = service.forgotPassword(session.user.email);
+    const reset = await service.forgotPassword(session.user.email);
     expect(reset.developmentResetToken).toBeDefined();
-    service.resetPassword(reset.developmentResetToken!, "PasswordNuevo123!");
-    expect(() =>
-      service.resetPassword(reset.developmentResetToken!, "OtroPassword123!"),
-    ).toThrow(AppException);
-    expect(() => service.verify(session.accessToken)).toThrow(AppException);
+    await service.resetPassword(reset.developmentResetToken!, "PasswordNuevo123!");
+    await expect(service.resetPassword(reset.developmentResetToken!, "OtroPassword123!")).rejects.toThrow(AppException);
+    await expect(service.verify(session.accessToken)).rejects.toThrow(AppException);
     expect(
       (await service.login(session.user.email, "PasswordNuevo123!")).user.id,
     ).toBe(session.user.id);
@@ -108,16 +122,16 @@ describe("AuthService", () => {
 
   it("cierra la sesión actual sin afectar a otra sesión", async () => {
     const first = await service.login(
-      "demo@cinetrux.test",
+      customerEmail,
       "CinetruxDemo2026!",
     );
     const second = await service.login(
-      "demo@cinetrux.test",
+      customerEmail,
       "CinetruxDemo2026!",
     );
-    service.logout(first.user.id, service.sessionId(first.accessToken));
-    expect(() => service.verify(first.accessToken)).toThrow(AppException);
-    expect(service.verify(second.accessToken).id).toBe(second.user.id);
+    await service.logout(first.user.id, service.sessionId(first.accessToken));
+    await expect(service.verify(first.accessToken)).rejects.toThrow(AppException);
+    await expect(service.verify(second.accessToken)).resolves.toMatchObject({ id: second.user.id });
   });
 
   it("limita intentos de login usando el almacén de caché", async () => {

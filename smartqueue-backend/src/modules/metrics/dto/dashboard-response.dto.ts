@@ -15,6 +15,9 @@ export class DashboardResponseDto {
   })
   kpis!: Record<string, unknown> | null;
 
+  @ApiPropertyOptional({ type: "object", additionalProperties: true })
+  liveProgress?: Record<string, unknown>;
+
   @ApiPropertyOptional({
     type: "object",
     nullable: true,

@@ -19,7 +19,7 @@ export type AuthenticatedRequest = {
 export class AccessTokenGuard implements CanActivate {
   constructor(private readonly auth: AuthService) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const [scheme, token] = request.headers.authorization?.split(" ") ?? [];
     if (scheme !== "Bearer" || !token)
@@ -28,7 +28,7 @@ export class AccessTokenGuard implements CanActivate {
         "Token de acceso requerido",
         HttpStatus.UNAUTHORIZED,
       );
-    request.user = this.auth.verify(token);
+    request.user = await this.auth.verify(token);
     request.sessionId = this.auth.sessionId(token);
     return true;
   }

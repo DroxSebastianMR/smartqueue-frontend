@@ -3,10 +3,7 @@ import { AuthSessionService } from "@/modules/auth/services/auth-session.service
 import { LoginService } from "@/modules/auth/services/login.service";
 import { PasswordRecoveryService } from "@/modules/auth/services/password-recovery.service";
 import { RegistrationService } from "@/modules/auth/services/registration.service";
-import type {
-  LoginResponseDto,
-  SessionUserDto,
-} from "@/modules/auth/dto/login-response.dto";
+import type { LoginResponseDto } from "@/modules/auth/dto/login-response.dto";
 
 /** Thin facade that preserves the public API while each flow has one responsibility. */
 @Injectable()
@@ -20,44 +17,41 @@ export class AuthService {
   login(email: string, password: string): Promise<LoginResponseDto> {
     return this.loginService.execute(email, password);
   }
-  register(email: string, password: string): LoginResponseDto {
+  register(email: string, password: string) {
     return this.registration.execute(email, password);
   }
-  refresh(token: string): LoginResponseDto {
+  refresh(token: string) {
     return this.sessions.refresh(token);
   }
-  verify(token: string): SessionUserDto {
+  verify(token: string) {
     return this.sessions.verify(token);
   }
   sessionId(token: string): string {
     return this.sessions.sessionId(token);
   }
-  logout(userId: string, sessionId: string): void {
-    this.sessions.logout(userId, sessionId);
+  logout(userId: string, sessionId: string) {
+    return this.sessions.logout(userId, sessionId);
   }
-  logoutAll(userId: string): void {
-    this.sessions.logoutAll(userId);
+  logoutAll(userId: string) {
+    return this.sessions.logoutAll(userId);
   }
-  listSessions(userId: string): Array<{ id: string; expiresAt: string }> {
+  listSessions(userId: string) {
     return this.sessions.listSessions(userId);
   }
-  revokeSession(userId: string, sessionId: string): void {
-    this.sessions.revokeSession(userId, sessionId);
+  revokeSession(userId: string, sessionId: string) {
+    return this.sessions.revokeSession(userId, sessionId);
   }
   changePassword(
     userId: string,
     currentPassword: string,
     newPassword: string,
-  ): void {
-    this.passwords.change(userId, currentPassword, newPassword);
+  ) {
+    return this.passwords.change(userId, currentPassword, newPassword);
   }
-  forgotPassword(email: string): {
-    message: string;
-    developmentResetToken?: string;
-  } {
+  forgotPassword(email: string) {
     return this.passwords.request(email);
   }
-  resetPassword(token: string, password: string): void {
-    this.passwords.reset(token, password);
+  resetPassword(token: string, password: string) {
+    return this.passwords.reset(token, password);
   }
 }

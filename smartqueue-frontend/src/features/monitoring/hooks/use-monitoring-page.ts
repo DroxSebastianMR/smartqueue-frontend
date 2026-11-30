@@ -35,6 +35,8 @@ export function useMonitoringPage(view: MonitoringView) {
     runs: runsQuery.data ?? [],
     isLoading: dashboardQuery.isLoading,
     isError: dashboardQuery.isError,
+    refresh: dashboardQuery.refetch,
+    updatedAt: dashboardQuery.dataUpdatedAt,
     message: dashboard?.message ?? null,
     dashboard,
     run,

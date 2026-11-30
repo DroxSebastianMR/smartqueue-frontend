@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { HttpStatus, Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { AppException } from "@/common/exceptions/app.exception";
 import { PasswordService } from "@/modules/auth/services/password.service";
 import { AuthErrorCode } from "@/modules/auth/enums/auth-error-code.enum";
@@ -10,9 +11,10 @@ export class PasswordRecoveryService {
   constructor(
     private readonly repository: AuthRepository,
     private readonly passwords: PasswordService,
+    private readonly config: ConfigService,
   ) {}
-  change(userId: string, currentPassword: string, newPassword: string): void {
-    const account = this.repository.findById(userId);
+  async change(userId: string, currentPassword: string, newPassword: string) {
+    const account = await this.repository.findById(userId);
     if (
       !account ||
       !this.passwords.verify(currentPassword, account.passwordHash)
@@ -22,14 +24,14 @@ export class PasswordRecoveryService {
         "Contraseña actual incorrecta",
         HttpStatus.UNAUTHORIZED,
       );
-    this.repository.updatePassword(userId, this.passwords.hash(newPassword));
+    await this.repository.updatePassword(userId, this.passwords.hash(newPassword));
   }
-  request(email: string): { message: string; developmentResetToken?: string } {
-    const account = this.repository.findByEmail(email.trim().toLowerCase());
+  async request(email: string): Promise<{ message: string; developmentResetToken?: string }> {
+    const account = await this.repository.findByEmail(email.trim().toLowerCase());
     let developmentResetToken: string | undefined;
-    if (account) {
+    if (account?.status === "ACTIVE" && this.config.get("NODE_ENV") !== "production") {
       developmentResetToken = randomBytes(32).toString("base64url");
-      this.repository.storeReset(
+      await this.repository.storeReset(
         developmentResetToken,
         account.id,
         Date.now() + 15 * 60_000,
@@ -40,14 +42,14 @@ export class PasswordRecoveryService {
       ...(developmentResetToken ? { developmentResetToken } : {}),
     };
   }
-  reset(token: string, password: string): void {
-    const userId = this.repository.redeemReset(token);
+  async reset(token: string, password: string) {
+    const userId = await this.repository.redeemReset(token);
     if (!userId)
       throw new AppException(
         AuthErrorCode.RESET_TOKEN_INVALID,
         "Enlace de recuperación inválido o vencido",
         HttpStatus.BAD_REQUEST,
       );
-    this.repository.updatePassword(userId, this.passwords.hash(password));
+    await this.repository.updatePassword(userId, this.passwords.hash(password));
   }
 }

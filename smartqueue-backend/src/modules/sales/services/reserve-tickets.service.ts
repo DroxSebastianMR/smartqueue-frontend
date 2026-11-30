@@ -18,15 +18,16 @@ export class ReserveTicketsService {
     private readonly telemetry: OperationalTelemetryService,
   ) {}
 
-  async execute(eventId: string, queueEntryId: string, quantity: number) {
+  async execute(eventId: string, queueEntryId: string, quantity: number, beforeReservation?: () => Promise<void>) {
     const result = await this.telemetry.capture(
       {
         requestType: "RESERVATION_CREATE",
         eventId,
         queueEntryId,
       },
-      () =>
-        this.prisma.$transaction(async (tx) => {
+      async () => {
+        await beforeReservation?.();
+        return this.prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
           const existing = await tx.purchaseReservation.findUnique({
             where: { queueEntryId },
@@ -87,7 +88,8 @@ export class ReserveTicketsService {
             data: { status: QueueStatus.RESERVED, accessExpiresAt: expiresAt },
           });
           return reservation;
-        }),
+        });
+      },
     );
     await invalidateDashboardCache(this.cache);
     await this.queueCache.invalidate(eventId);

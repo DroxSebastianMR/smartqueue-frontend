@@ -53,8 +53,10 @@ El comando genera `cinetrux/backend:local`, `cinetrux/frontend:local` y `cinetru
 ## Monitoreo del sistema
 
 - **Rendimiento y servicios** consulta NestJS, PostgreSQL, Redis y Flask cada cinco segundos. La gráfica muestra la utilización del bucle de eventos de Node.js y la proporción del límite del heap que está en uso. La memoria de Redis se muestra en MiB cuando el servidor carece de una cuota configurada.
-- **SmartQueue ML** permite iniciar una prueba de 5 a 1.000 participantes en un evento privado de laboratorio. La prueba cierra cinco ventanas de diez segundos, registra operaciones simuladas de reserva y compra y utiliza el mismo predictor y controlador de admisión que las demás corridas. La curva de riesgo predicho se interrumpe en las ventanas que emplean el fallback reactivo.
+- **SmartQueue ML** admite pruebas de 5 a 1.000 participantes en un evento privado. Los participantes se inyectan juntos y la cola avanza por turnos hasta vaciarse. El progreso se actualiza cada segundo. Las decisiones y porcentajes de errores y riesgo se registran al cerrar cada ventana de diez segundos.
+- Para observar una reducción de cupos, prueba con 800 participantes en **Pico con fallos**. Las ventanas segunda y tercera añaden retraso y fallos simulados de checkout. Los intentos fallidos se pueden reintentar. El controlador utiliza las mediciones del escenario y la predicción real del modelo. Las ventanas que emplean el fallback reactivo dejan un hueco en la curva de predicción.
 - La prueba está habilitada en desarrollo. Se ejecuta una demostración a la vez y el panel conserva el historial de las corridas. El entorno Docker usa el modelo bootstrap de demostración salvo que se configure otro artefacto.
+- PostgreSQL conserva la sesión y el estado de la prueba. Si NestJS se reinicia, el panel vuelve a consultar y el proceso recupera la corrida desde los registros guardados. Las sesiones abiertas antes de incorporar este cambio requieren un nuevo inicio de sesión.
 
 ## Comandos de diagnóstico
 
